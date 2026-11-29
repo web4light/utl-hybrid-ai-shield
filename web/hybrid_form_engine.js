@@ -11,8 +11,9 @@ const CLOUDFLARE_COORDINATOR_URL = "https://api.web4light.online";
 
 const FIREBASE_CONFIG_URL = "./firebase-config.json";
 const REQUIRED_CONFIG_KEYS = ["apiKey", "authDomain", "projectId", "appId"];
-// Cloud model used as the fallback of the hybrid mode (listed in the Firebase AI Logic model docs).
-const CLOUD_MODEL = "gemini-3.8-flash";
+// Cloud model used as the fallback of the hybrid mode. Stable since 2026-11-12 and available on the
+// Gemini Developer API without the Blaze plan (Firebase AI Logic model docs, checked 2026-11-29).
+const CLOUD_MODEL = "gemini-4-hydrogen";
 
 /** Show an error in the UI (role=alert) and in the console. Never pass user text (PII) in `err`. */
 function reportError(context, err) {
@@ -614,7 +615,7 @@ async function translateFieldValue(text, targetLang, route) {
     }
   }
   return { text: `[${targetLang.toUpperCase()}-Translated | ${route}]: ${text}`, source: "NO_MODEL (placeholder, not translated)" };
-}async function signPayload(payloadJson) {
+} async function signPayload(payloadJson) {
   const bytes = new TextEncoder().encode(payloadJson);
   const hashBuf = await crypto.subtle.digest("SHA-256", bytes);
   const sha256 = Array.from(new Uint8Array(hashBuf))
