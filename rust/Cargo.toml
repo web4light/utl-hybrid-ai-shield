@@ -4,6 +4,10 @@ version = "1.0.0"
 edition = "2021"
 description = "Kryptografické a směrovací jádro UTL Hybrid AI Shield bez externích závislostí + GNAT SPARK FFI"
 
+[lib]
+name = "utl_hybrid_shield_core"
+crate-type = ["rlib", "cdylib", "staticlib"]
+
 [features]
 default = []
 gnat_ffi = []

@@ -1,0 +1,328 @@
+extend type Mutation {
+  """
+  ✨ Insert a single `FormTemplate` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  formTemplate_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: FormTemplate_Data!
+  ): FormTemplate_KeyOutput! @fdc_generated(from: "FormTemplate", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `PublicLanguagePack` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  publicLanguagePack_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: PublicLanguagePack_Data!
+  ): PublicLanguagePack_KeyOutput! @fdc_generated(from: "PublicLanguagePack", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `User` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  user_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: User_Data!
+  ): User_KeyOutput! @fdc_generated(from: "User", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert `FormTemplate` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  formTemplate_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [FormTemplate_Data!]!
+  ): [FormTemplate_KeyOutput!]! @fdc_generated(from: "FormTemplate", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `PublicLanguagePack` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  publicLanguagePack_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [PublicLanguagePack_Data!]!
+  ): [PublicLanguagePack_KeyOutput!]! @fdc_generated(from: "PublicLanguagePack", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `User` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  user_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [User_Data!]!
+  ): [User_KeyOutput!]! @fdc_generated(from: "User", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert or update a single `FormTemplate` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `FormTemplate`.
+  """
+  formTemplate_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: FormTemplate_Data!
+  ): FormTemplate_KeyOutput! @fdc_generated(from: "FormTemplate", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `PublicLanguagePack` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PublicLanguagePack`.
+  """
+  publicLanguagePack_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: PublicLanguagePack_Data!
+  ): PublicLanguagePack_KeyOutput! @fdc_generated(from: "PublicLanguagePack", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `User` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `User`.
+  """
+  user_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: User_Data!
+  ): User_KeyOutput! @fdc_generated(from: "User", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update `FormTemplate` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `FormTemplate`.
+  """
+  formTemplate_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [FormTemplate_Data!]!
+  ): [FormTemplate_KeyOutput!]! @fdc_generated(from: "FormTemplate", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `PublicLanguagePack` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PublicLanguagePack`.
+  """
+  publicLanguagePack_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [PublicLanguagePack_Data!]!
+  ): [PublicLanguagePack_KeyOutput!]! @fdc_generated(from: "PublicLanguagePack", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `User` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `User`.
+  """
+  user_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [User_Data!]!
+  ): [User_KeyOutput!]! @fdc_generated(from: "User", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Update a single `FormTemplate` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `FormTemplate` or `null` if not found.
+  """
+  formTemplate_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: FormTemplate_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: FormTemplate_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: FormTemplate_Data!
+  ): FormTemplate_KeyOutput @fdc_generated(from: "FormTemplate", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `PublicLanguagePack` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PublicLanguagePack` or `null` if not found.
+  """
+  publicLanguagePack_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PublicLanguagePack_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PublicLanguagePack_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: PublicLanguagePack_Data!
+  ): PublicLanguagePack_KeyOutput @fdc_generated(from: "PublicLanguagePack", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `User` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `User` or `null` if not found.
+  """
+  user_update(
+    """
+    The key used to identify the object.
+    """
+    key: User_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: User_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: User_Data!
+  ): User_KeyOutput @fdc_generated(from: "User", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update `FormTemplate` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  formTemplate_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: FormTemplate_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: FormTemplate_Data!
+  ): Int! @fdc_generated(from: "FormTemplate", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `PublicLanguagePack` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  publicLanguagePack_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: PublicLanguagePack_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: PublicLanguagePack_Data!
+  ): Int! @fdc_generated(from: "PublicLanguagePack", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `User` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  user_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: User_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: User_Data!
+  ): Int! @fdc_generated(from: "User", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Delete a single `FormTemplate` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  formTemplate_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: FormTemplate_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: FormTemplate_FirstRow
+  ): FormTemplate_KeyOutput @fdc_generated(from: "FormTemplate", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `PublicLanguagePack` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  publicLanguagePack_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PublicLanguagePack_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PublicLanguagePack_FirstRow
+  ): PublicLanguagePack_KeyOutput @fdc_generated(from: "PublicLanguagePack", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `User` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  user_delete(
+    """
+    The key used to identify the object.
+    """
+    key: User_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: User_FirstRow
+  ): User_KeyOutput @fdc_generated(from: "User", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete `FormTemplate` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  formTemplate_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: FormTemplate_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "FormTemplate", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `PublicLanguagePack` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  publicLanguagePack_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: PublicLanguagePack_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "PublicLanguagePack", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `User` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  user_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: User_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "User", purpose: DELETE_MULTIPLE)
+}

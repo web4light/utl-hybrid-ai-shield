@@ -1,0 +1,11 @@
+specVersion: "v1"
+serviceId: "utl-hybrid-ai-shield-service"
+location: "europe-west1"
+schema:
+  source: "./schema"
+  datasource:
+    postgresql:
+      database: "fdcdb"
+      cloudSql:
+        instanceId: "utl-hybrid-ai-shield-fdc"
+connectorDirs: ["./connector"]

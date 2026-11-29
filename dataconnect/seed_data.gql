@@ -1,0 +1,37 @@
+# Lokální testovací data pro emulátor Firebase SQL Connect (bez @auth direktiv)
+mutation SeedUtlShieldData @transaction {
+  publicLanguagePack_insertMany(
+    data: [
+      {
+        code: "cs",
+        name: "Čeština (On-Device A19 Pro / Gemini Nano)",
+        modelVersion: "utl-spark-v4.2",
+        supportsOnDevice: true
+      },
+      {
+        code: "en",
+        name: "English (On-Device A19 Pro / Gemini Nano)",
+        modelVersion: "utl-spark-v4.2",
+        supportsOnDevice: true
+      },
+      {
+        code: "de",
+        name: "Deutsch (Hybrid Prefer Local)",
+        modelVersion: "utl-spark-v4.2",
+        supportsOnDevice: true
+      },
+      {
+        code: "la",
+        name: "Lingua Latina (Semantic Pivot Bridge)",
+        modelVersion: "utl-spark-v4.2",
+        supportsOnDevice: true
+      },
+      {
+        code: "es",
+        name: "Español (Hybrid Prefer Local)",
+        modelVersion: "utl-spark-v4.2",
+        supportsOnDevice: true
+      }
+    ]
+  )
+}

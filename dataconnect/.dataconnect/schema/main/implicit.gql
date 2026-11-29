@@ -1,0 +1,6 @@
+extend type FormTemplate {
+  """
+  ✨ Implicit foreign key field based on `FormTemplate`.`owner`. It must match the value of `User`.`uid`. See `@ref` for how to customize it.
+  """
+  ownerUid: String! @fdc_generated(from: "FormTemplate.owner", purpose: IMPLICIT_REF_FIELD)
+}

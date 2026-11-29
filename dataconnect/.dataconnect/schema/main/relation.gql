@@ -1,0 +1,297 @@
+extend type FormTemplate {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "FormTemplate", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `FormTemplate` table.
+  """
+  _count: Int! @fdc_generated(from: "FormTemplate.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `FormTemplate` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "FormTemplate.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `FormTemplate` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "FormTemplate.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `FormTemplate` table where the `inferenceRoute` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  inferenceRoute_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "FormTemplate.inferenceRoute", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `FormTemplate` table where the `isPiiProtected` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  isPiiProtected_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "FormTemplate.isPiiProtected", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `FormTemplate` table where the `ownerUid` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  ownerUid_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "FormTemplate.ownerUid", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `FormTemplate` table where the `sha256Digest` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  sha256Digest_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "FormTemplate.sha256Digest", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `FormTemplate` table where the `sourceLanguage` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  sourceLanguage_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "FormTemplate.sourceLanguage", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `FormTemplate` table where the `targetLanguage` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  targetLanguage_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "FormTemplate.targetLanguage", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `FormTemplate` table where the `title` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  title_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "FormTemplate.title", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `FormTemplate` table where the `updatedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "FormTemplate.updatedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Minimum of the `createdAt` field in the `FormTemplate` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "FormTemplate.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `updatedAt` field in the `FormTemplate` table.
+  """
+  updatedAt_min: Timestamp @fdc_generated(from: "FormTemplate.updatedAt", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `createdAt` field in the `FormTemplate` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "FormTemplate.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `updatedAt` field in the `FormTemplate` table.
+  """
+  updatedAt_max: Timestamp @fdc_generated(from: "FormTemplate.updatedAt", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "FormTemplate.id", purpose: ENTITY_ID)
+}
+extend type PublicLanguagePack {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "PublicLanguagePack", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `PublicLanguagePack` table.
+  """
+  _count: Int! @fdc_generated(from: "PublicLanguagePack.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PublicLanguagePack` table where the `code` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  code_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PublicLanguagePack.code", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PublicLanguagePack` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PublicLanguagePack.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PublicLanguagePack` table where the `modelVersion` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  modelVersion_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PublicLanguagePack.modelVersion", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PublicLanguagePack` table where the `name` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  name_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PublicLanguagePack.name", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PublicLanguagePack` table where the `supportsOnDevice` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  supportsOnDevice_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PublicLanguagePack.supportsOnDevice", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PublicLanguagePack` table where the `updatedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PublicLanguagePack.updatedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Minimum of the `updatedAt` field in the `PublicLanguagePack` table.
+  """
+  updatedAt_min: Timestamp @fdc_generated(from: "PublicLanguagePack.updatedAt", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `updatedAt` field in the `PublicLanguagePack` table.
+  """
+  updatedAt_max: Timestamp @fdc_generated(from: "PublicLanguagePack.updatedAt", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "PublicLanguagePack.id", purpose: ENTITY_ID)
+}
+extend type User {
+  """
+  ✨ List `FormTemplate` objects in a one-to-many relationship (where `FormTemplate`.`owner` is this object).
+  """
+  formTemplates_on_owner(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: FormTemplate_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [FormTemplate_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: FormTemplate_Having
+  ): [FormTemplate!]! @fdc_generated(from: "FormTemplate.owner", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "User", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `User` table.
+  """
+  _count: Int! @fdc_generated(from: "User.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `User` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "User.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `User` table where the `displayName` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  displayName_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "User.displayName", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `User` table where the `email` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  email_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "User.email", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `User` table where the `publicKeySha256` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  publicKeySha256_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "User.publicKeySha256", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `User` table where the `uid` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  uid_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "User.uid", purpose: QUERY_COUNT)
+  """
+  ✨ Minimum of the `createdAt` field in the `User` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "User.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `createdAt` field in the `User` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "User.createdAt", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "User.uid", purpose: ENTITY_ID)
+}

@@ -1,4 +1,7 @@
 {
+  "dataconnect": {
+    "source": "dataconnect"
+  },
   "firestore": {
     "rules": "firestore.rules"
   },
@@ -21,5 +24,10 @@
         "**/node_modules/**"
       ]
     }
-  ]
+  ],
+  "emulators": {
+    "dataconnect": {
+      "port": 9399
+    }
+  }
 }

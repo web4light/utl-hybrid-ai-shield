@@ -1,0 +1,5 @@
+connectorId: "utl-shield"
+generate:
+  javascriptSdk:
+    outputDir: "../../web/dataconnect"
+    package: "@utl-shield/dataconnect"

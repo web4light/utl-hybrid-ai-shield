@@ -1,0 +1,38 @@
+# UTL Hybrid AI Shield — Firebase SQL Connect (Data Connect) Schema
+
+enum InferenceRoute {
+  ROUTE_BLOCKED
+  ROUTE_ON_DEVICE_ONLY
+  ROUTE_HYBRID_PREFER_LOCAL
+  ROUTE_CLOUD_FALLBACK
+}
+
+type User @table(key: "uid") {
+  uid: String! @default(expr: "auth.uid")
+  email: String @unique
+  displayName: String @col(dataType: "varchar(120)")
+  publicKeySha256: String @col(dataType: "varchar(64)")
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type FormTemplate @table {
+  id: UUID! @default(expr: "uuidV4()")
+  owner: User!
+  title: String!
+  sourceLanguage: String! @col(dataType: "varchar(16)")
+  targetLanguage: String! @col(dataType: "varchar(16)")
+  sha256Digest: String! @col(dataType: "varchar(64)")
+  inferenceRoute: InferenceRoute! @default(value: ROUTE_ON_DEVICE_ONLY)
+  isPiiProtected: Boolean! @default(value: true)
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type PublicLanguagePack @table {
+  id: UUID! @default(expr: "uuidV4()")
+  code: String! @unique @col(dataType: "varchar(16)")
+  name: String! @col(dataType: "varchar(80)")
+  modelVersion: String! @col(dataType: "varchar(40)")
+  supportsOnDevice: Boolean! @default(value: true)
+  updatedAt: Timestamp! @default(expr: "request.time")
+}

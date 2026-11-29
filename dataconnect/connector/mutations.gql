@@ -1,0 +1,51 @@
+# UTL Hybrid AI Shield — Authorized Mutations
+
+# Upsert uživatelského profilu a P-256 kryptografické atestace ze Secure Enclave / WebCrypto
+mutation UpsertMyProfile(
+  $email: String,
+  $displayName: String,
+  $publicKeySha256: String
+) @auth(level: USER) {
+  user_upsert(
+    data: {
+      uid_expr: "auth.uid",
+      email: $email,
+      displayName: $displayName,
+      publicKeySha256: $publicKeySha256
+    }
+  )
+}
+
+# Vytvoření nové kryptograficky podepsané šablony formuláře
+mutation CreateFormTemplate(
+  $title: String!,
+  $sourceLanguage: String!,
+  $targetLanguage: String!,
+  $sha256Digest: String!,
+  $inferenceRoute: InferenceRoute!,
+  $isPiiProtected: Boolean!
+) @auth(level: USER) {
+  formTemplate_insert(
+    data: {
+      owner: { uid_expr: "auth.uid" },
+      title: $title,
+      sourceLanguage: $sourceLanguage,
+      targetLanguage: $targetLanguage,
+      sha256Digest: $sha256Digest,
+      inferenceRoute: $inferenceRoute,
+      isPiiProtected: $isPiiProtected
+    }
+  )
+}
+
+# Smazání vlastní šablony formuláře
+mutation DeleteMyFormTemplate($id: UUID!) @auth(level: USER) {
+  formTemplate_delete(
+    first: {
+      where: {
+        id: { eq: $id },
+        owner: { uid: { eq_expr: "auth.uid" } }
+      }
+    }
+  )
+}

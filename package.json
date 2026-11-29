@@ -4,7 +4,11 @@
   "description": "UTL Hybrid AI Shield — Web, Android & iOS (#BuildHybridAI 2026)",
   "scripts": {
     "cap:sync": "npx cap sync",
-    "android:build": "cd android && gradlew.bat assembleDebug"
+    "android:build": "cd android && gradlew.bat assembleDebug",
+    "dataconnect:seed": "node scripts/seed_dataconnect.mjs",
+    "wasm:build": "cd rust && cargo build --lib --target wasm32-unknown-unknown --release && node -e \"require('fs').mkdirSync('../web/wasm',{recursive:true}); require('fs').copyFileSync('target/wasm32-unknown-unknown/release/utl_hybrid_shield_core.wasm','../web/wasm/utl_hybrid_shield_core.wasm')\"",
+    "ffi:build": "cd rust && cargo build --release",
+    "bridge:start": "node bridge/utl_bridge_server.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",

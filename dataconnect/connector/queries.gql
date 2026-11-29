@@ -1,0 +1,64 @@
+# UTL Hybrid AI Shield — Authorized Queries
+
+# Veřejný seznam dostupných jazykových balíčků pro on-device / hybrid překlad
+query ListPublicLanguagePacks @auth(level: PUBLIC) {
+  publicLanguagePacks(orderBy: [{ code: ASC }]) {
+    id
+    code
+    name
+    modelVersion
+    supportsOnDevice
+    updatedAt
+  }
+}
+
+# Seznam formulářových šablon přihlášeného uživatele
+query ListMyFormTemplates @auth(level: USER) {
+  formTemplates(
+    where: { owner: { uid: { eq_expr: "auth.uid" } } },
+    orderBy: [{ updatedAt: DESC }]
+  ) {
+    id
+    title
+    sourceLanguage
+    targetLanguage
+    sha256Digest
+    inferenceRoute
+    isPiiProtected
+    createdAt
+    updatedAt
+  }
+}
+
+# Detail konkrétní šablony přihlášeného uživatele
+query GetMyFormTemplate($id: UUID!) @auth(level: USER) {
+  formTemplate(
+    first: {
+      where: {
+        id: { eq: $id },
+        owner: { uid: { eq_expr: "auth.uid" } }
+      }
+    }
+  ) {
+    id
+    title
+    sourceLanguage
+    targetLanguage
+    sha256Digest
+    inferenceRoute
+    isPiiProtected
+    createdAt
+    updatedAt
+  }
+}
+
+# Profil přihlášeného uživatele včetně otisku P-256 veřejného klíče
+query GetMyProfile @auth(level: USER) {
+  user(key: { uid_expr: "auth.uid" }) {
+    uid
+    email
+    displayName
+    publicKeySha256
+    createdAt
+  }
+}
