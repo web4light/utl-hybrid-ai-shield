@@ -56,6 +56,48 @@ npx http-server web -p 8080
 
 Open `http://localhost:8080/` in Chrome. (`npx serve web` also works.)
 
+## Living Veil
+
+Living Veil lets you read a foreign-language registration form in your own language and answer in it. The sample form is a German bank account application (no medical data). It is aimed at authority, identity and decentralized-registration style forms.
+
+What it does:
+
+1. **Detects the form language** (Chrome `LanguageDetector`, on-device; if unavailable, the `lang` attribute of the form).
+2. **Translates the questions** (labels, placeholders, hints) into your language (English by default, Czech and others selectable). Toggling the veil off shows the original form again.
+3. **Translates your answers back** into the form language on submit.
+4. **Shows who translated every element**: `PJAY_PIVOT`, `ON_DEVICE`, `IN_CLOUD`, `CHROME_TRANSLATOR`, `NOT_SENT_PII` or `NOT_TRANSLATED`. The same labels are part of the signed output (`cryptoProof` covers the whole envelope) and of the audit (`routingAudit`, `questionAudit`).
+
+How translation is routed:
+
+- **PJAY pivot (form labels only).** A label goes source language, then PJAY (Latin semantic pivot), then target language, using the compiled PJAY lexer (`web/wasm/utl_pjay.wasm`). It is deterministic and runs on-device, but its vocabulary is limited and it ships only Czech and English packs. If the result is partial or has unknown words, or the language pair has no pack (German does not), the label falls back to the hybrid model. No claim is made that the pivot preserves meaning in general. The lexer comes from Veni4Vade (Apache-2.0), see `NOTICE`.
+- **Firebase AI Logic hybrid** (`InferenceMode.PREFER_ON_DEVICE`, cloud model `gemini-4-hydrogen`) translates hints, placeholders and non-PII free text. The source is read from `response.inferenceSource`. Long free text (over 4,000 characters) goes to the cloud model as before.
+- **Chrome Translator API** (on-device) is the next fallback.
+- **Offline mode** (`Route_On_Device_Only`) sends nothing to Firebase AI Logic; only on-device APIs are used.
+
+What never leaves the device:
+
+- Fields marked `sensitive_pii` (name, date of birth, passport/ID number, national tax ID, IBAN, address, e-mail, phone) are never passed to a model, to the PJAY lexer or to the network. Their values are kept verbatim and labeled `NOT_SENT_PII`. The route comes from the existing router (`decideSparkRoute`, WASM gate when loaded): with `Route_Blocked` (identity not verified) the value is withheld from the output, with `Route_On_Device_Only` it stays local.
+- A free-text answer that repeats a PII value verbatim is handled on-device only.
+- The copy of a signed output that the Firestore / SQL Connect buttons can upload has the PII values replaced by `[PII_NOT_STORED]`.
+
+Marcus Aurelius Decimus - Sentinel: a heuristic sentinel, not complete protection. When the veil is enabled, before autofill and on submit, it scans the foreign form for hidden or invisible inputs and autofill traps, a form action on another origin or over http, requests for a password, PIN, seed phrase, private key or card code, and instruction-like text (prompt injection) in labels, placeholders and hints. Findings are listed in its panel and included in the signed output (`sentinel`). Autofill never fills fields it marked, and asks for an extra confirmation when the form submits elsewhere. Injection text is replaced with `[BLOCKED_BY_MARCUS]` before any translator or model sees it. The sample form contains one off-screen trap input, one label with an injection attempt and an optional "Passwort" field so the sentinel has something to show.
+
+Personal Agent (local vault): structured personal data (name, birth date, address, ID number, e-mail, phone and so on) is stored encrypted in this browser (WebCrypto AES-GCM, non-extractable key, IndexedDB). It opens only after the identity check. "Structure from text" uses Firebase AI Logic with `InferenceMode.ONLY_ON_DEVICE`, which throws instead of using the cloud; if the on-device model is missing, you edit the fields by hand. You review extracted values before saving. Autofill proposes values for the sample form from a fixed field map, you confirm with one click, and nothing is sent anywhere. "Forget all" deletes the vault after confirmation.
+
+The routing rules are modeled in Ada/SPARK; the SPARK module was proved with GNATprove 14.1.1 (16 verification conditions, 0 unproved). The web page uses a JavaScript/WASM port of the router, not translated SPARK code.
+
+Privacy: the app sets no cookies and includes no analytics. The only third-party cookie comes from Google reCAPTCHA, which Firebase App Check requires.
+
+Try it (jury):
+
+1. Open the app in desktop Chrome 139 or later and press "Prepare on-device model".
+2. Press "Unlock with Biometrics / Passkey" in section 1.
+3. In "Living Veil", pick your language and press "Enable Living Veil". Look at the source label under each question.
+4. Fill in the German form (or use the Personal Agent autofill), answer the free-text field in your language and press the submit button. Open the output to see the labels and the signed hash.
+5. Tick "Offline Mode" and repeat: no request to Firebase AI Logic is made.
+6. Press "Disable Living Veil" to get the original form back.
+
+Unit tests: `node --test web/` (router gate, PII rules, vault, PJAY pivot acceptance, sentinel).
 ## Test steps for the jury
 
 Requirements: Chrome on desktop, version 139 or newer, enough disk space for the on-device model.

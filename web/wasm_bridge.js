@@ -1,4 +1,6 @@
 // WebAssembly bridge for the core utl_hybrid_shield_core.wasm (Rust port of the Ada/SPARK routing table)
+// and for utl_pjay.wasm (PJAY pivot lexer, Veni4Vade, Apache-2.0, see NOTICE).
+import { loadPjay } from "./pjay_glue.mjs";
 
 const ROUTE_NAMES = [
   "Route_Blocked",
@@ -114,4 +116,41 @@ export function wasmSha256Hex(text) {
     if (inPtr) wasmExports.utl_dealloc(inPtr, inLen);
     wasmExports.utl_dealloc(outPtr, 64);
   }
+}
+
+// ---- PJAY pivot (utl_pjay.wasm): deterministic lexer with a limited vocabulary, runs fully on-device ----
+let pjayInstance = null;
+
+export function isPjayReady() {
+  return Boolean(pjayInstance);
+}
+
+export async function initPjayWasm(wasmUrl = "./wasm/utl_pjay.wasm") {
+  if (pjayInstance) return { ready: true, langs: pjayInstance.langs() };
+  try {
+    const res = await fetch(wasmUrl);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    pjayInstance = await loadPjay(await res.arrayBuffer());
+    return { ready: true, langs: pjayInstance.langs() };
+  } catch (err) {
+    pjayInstance = null;
+    return { ready: false, error: err?.code || err?.name || "PJAY WASM unavailable" };
+  }
+}
+
+/** Language codes of the loaded PJAY packs; the index is the lang id used by toPjay / fromPjay. */
+export function pjayLangs() {
+  return pjayInstance ? pjayInstance.langs() : [];
+}
+
+/** @returns {{pjay:string, partial:boolean, unknown:string[]}} */
+export function toPjay(text, langId) {
+  if (!pjayInstance) throw new Error("PJAY WASM is not initialized");
+  return pjayInstance.toPjay(text, langId);
+}
+
+/** @returns {{text:string, partial:boolean, unknown:string[], unmapped:string[]}} */
+export function fromPjay(pjayText, langId) {
+  if (!pjayInstance) throw new Error("PJAY WASM is not initialized");
+  return pjayInstance.fromPjay(pjayText, langId);
 }

@@ -3,8 +3,11 @@
 // Firebase web config + App Check site key are read at runtime from ./firebase-config.json (git-ignored;
 // copy firebase-config.example.json and fill it in). Nothing secret is hardcoded here.
 
-import { initWasmCore, isWasmReady, wasmDecideRoute } from "./wasm_bridge.js";
+import { initWasmCore, isWasmReady, wasmDecideRoute, initPjayWasm, isPjayReady, pjayLangs, toPjay, fromPjay } from "./wasm_bridge.js";
 import { initGamepadAndTvNavigation } from "./gamepad_tv_nav.js";
+import { scanForm, filterAutofill, blockInjection } from "./marcus_sentinel.js";
+import { createVault, VAULT_FIELDS, parseExtraction, extractionPrompt, suggestAutofill, sanitizeFields } from "./personal_vault.js";
+import { SOURCE, planQuestion, planAnswer, sourceLabel, parseJsonReply, pivotLangIds, pivotAccepted, stripPivotTerminator } from "./veil_policy.js";
 
 const MAX_ON_DEVICE_CHARS = 4000;
 const CLOUDFLARE_COORDINATOR_URL = "https://api.web4light.online";
@@ -54,6 +57,7 @@ function isAppCheckDebugAllowed() {
 let identityVerified = false;
 let signingKeyPair = null;
 let firebaseAIModel = null; // hybrid model: InferenceMode.PREFER_ON_DEVICE
+let firebaseOnDeviceModel = null; // InferenceMode.ONLY_ON_DEVICE: Personal Agent only, throws instead of using the cloud
 let firebaseCloudModel = null; // InferenceMode.ONLY_IN_CLOUD, used for the long-text route
 let deviceModelInit = null; // promise of initializeDeviceModel(); must start from a user gesture
 let fbAuth = null;
@@ -428,6 +432,7 @@ async function initFirebaseHybridLogic() {
         mode: InferenceMode.ONLY_IN_CLOUD,
         inCloudParams: { model: CLOUD_MODEL },
       });
+      firebaseOnDeviceModel = getGenerativeModel(ai, { mode: InferenceMode.ONLY_ON_DEVICE });
       document.getElementById("btn-init-device-model")?.addEventListener("click", () => {
         void ensureDeviceModelInitialized();
       });
@@ -561,6 +566,7 @@ async function verifyCryptoIdentity() {
   const badge = document.getElementById("auth-status");
   badge.textContent = `Identity Verified (${authMethod})`;
   badge.className = "badge ok";
+  void refreshPersonalAgentUi();
 }
 
 function sanitizeWithMarcusAurelius(text) {
@@ -733,11 +739,639 @@ document.getElementById("hybrid-form").addEventListener("submit", async (e) => {
   );
 });
 
+// ---------------------------------------------------------------------------------------------
+// Living Veil: translate a foreign-language form into the user's language and the answers back.
+// All routing decisions come from decideSparkRoute() (WASM gate when loaded) through veil_policy.js.
+// Sensitive PII values are never passed to any model, to the Chrome Translator API or to the network.
+// ---------------------------------------------------------------------------------------------
+const VEIL_TRANSLATOR_TIMEOUT_MS = 30000;
+const VEIL_MODEL_INIT_WAIT_MS = 15000;
+const VEIL_MODEL_CALL_TIMEOUT_MS = 45000;
+const veilState = { on: false, formLang: null, detectedBy: null, token: 0, questionAudit: {} };
+const veilOriginals = { fields: {}, chrome: {} };
+const veilTranslators = new Map();
+let veilInitSlow = false;
+/** Per-run state (one veil enable or one submit): what already failed, so a slow API costs one timeout, not one per field. */
+function newVeilRun() {
+  return { translatorFailed: new Set(), modelTimedOut: false };
+}
+
+/** Is the element rendered so that a user can see it (display, visibility, opacity, size, on-screen position)? */
+function isElementVisible(el) {
+  if (el.type === "hidden") return false;
+  for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return false;
+  }
+  const r = el.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2) return false;
+  const docW = Math.max(document.documentElement.scrollWidth, innerWidth);
+  return r.right > 0 && r.left < docW && r.bottom + scrollY > 0;
+}
+
+let lastSentinelScan = null;
+
+/** Run Marcus over the sample form (original texts, not the translation) and render the findings. */
+function runMarcusSentinel(reason) {
+  const form = document.getElementById("veil-form");
+  const fields = Array.from(form.querySelectorAll("input, textarea, select")).map((el) => {
+    const o = veilOriginals.fields[el.id];
+    return {
+      id: el.id,
+      name: el.getAttribute("name") || "",
+      type: el.getAttribute("type") || el.tagName.toLowerCase(),
+      autocomplete: el.getAttribute("autocomplete") || "",
+      visible: isElementVisible(el),
+      label: o?.label || "",
+      placeholder: o?.placeholder ?? (el.getAttribute("placeholder") || ""),
+      hint: o?.hint || "",
+    };
+  });
+  const texts = Object.entries(veilOriginals.chrome).map(([id, text]) => ({ id, text }));
+  const scan = scanForm({ pageUrl: location.href, action: form.getAttribute("action"), fields, texts });
+  lastSentinelScan = { ...scan, reason, at: new Date().toISOString() };
+  const list = document.getElementById("marcus-findings");
+  list.replaceChildren();
+  for (const f of scan.findings) {
+    const li = document.createElement("li");
+    li.style.color = f.severity === "danger" ? "var(--danger)" : "var(--warn)";
+    li.textContent = `${f.kind}${f.fieldId ? ` [${f.fieldId}]` : ""}: ${f.detail}`;
+    list.appendChild(li);
+  }
+  const status = document.getElementById("marcus-status");
+  status.textContent = scan.findings.length
+    ? `${scan.findings.length} finding(s), autofill disabled for ${scan.noAutofill.length} field(s) (${reason})`
+    : `No findings (${reason})`;
+  status.className = `badge ${scan.findings.some((f) => f.severity === "danger") ? "danger" : scan.findings.length ? "warn" : "ok"}`;
+  return lastSentinelScan;
+}
+
+function veilFieldElements() {
+  return Array.from(document.querySelectorAll("#veil-form .veil-field")).map((box) => {
+    const control = box.querySelector("[data-sensitivity]");
+    return {
+      id: control.id,
+      sensitivity: control.dataset.sensitivity,
+      control,
+      label: box.querySelector("label"),
+      hint: box.querySelector(".translated-q"),
+      src: box.querySelector(".veil-src"),
+    };
+  });
+}
+
+function captureVeilOriginals() {
+  for (const f of veilFieldElements()) {
+    veilOriginals.fields[f.id] = {
+      label: f.label.textContent,
+      hint: f.hint.textContent,
+      placeholder: f.control.getAttribute("placeholder") || "",
+    };
+  }
+  for (const el of document.querySelectorAll("#veil-form [data-veil='text']")) {
+    veilOriginals.chrome[el.id] = el.textContent;
+  }
+}
+
+function withTimeout(promise, ms, what) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} timeout`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** Create (once) the on-device Translator for a language pair. Call it early inside a user gesture: a language pack download needs one. */
+function veilGetTranslator(from, to) {
+  const key = `${from}>${to}`;
+  if (!veilTranslators.has(key)) {
+    veilTranslators.set(
+      key,
+      globalThis.Translator.create({ sourceLanguage: from, targetLanguage: to }).catch((err) => {
+        veilTranslators.delete(key); // allow a retry on the next gesture
+        throw err;
+      })
+    );
+  }
+  return veilTranslators.get(key);
+}
+
+async function veilChromeTranslate(text, from, to, run) {
+  const key = `${from}>${to}`;
+  // A pair that already failed or timed out in this run is skipped, so one slow download does not cost a timeout per field.
+  if (run.translatorFailed.has(key)) throw new Error("Translator unavailable for this language pair (earlier failure in this run)");
+  let translator;
+  try {
+    translator = await withTimeout(veilGetTranslator(from, to), VEIL_TRANSLATOR_TIMEOUT_MS, "Translator");
+  } catch (err) {
+    run.translatorFailed.add(key);
+    throw err;
+  }
+  return withTimeout(translator.translate(text), VEIL_TRANSLATOR_TIMEOUT_MS, "Translator");
+}
+
+/**
+ * Translate a flat { key: text } object. `plan` comes from veil_policy (planQuestion / planAnswer):
+ * the hybrid Firebase AI Logic model is used only when plan.allowModel, the on-device Chrome Translator API only when
+ * plan.allowTranslatorApi. Returns { values, source } with source in SOURCE.* (or "UNKNOWN" if the SDK reports none).
+ */
+async function veilTranslateGroup(obj, from, to, plan, run) {
+  const model = plan.route === "Route_Cloud_Fallback" ? firebaseCloudModel : firebaseAIModel;
+  if (plan.allowModel && model && !run.modelTimedOut) {
+    try {
+      // Bounded waits: a slow on-device model download must not freeze the form. The SDK decides on-device vs cloud itself.
+      if (!veilInitSlow) {
+        await withTimeout(ensureDeviceModelInitialized(), VEIL_MODEL_INIT_WAIT_MS, "On-device model init").catch(() => {
+          // Wait only once per slow init, not once per field.
+          veilInitSlow = true;
+          void Promise.resolve(deviceModelInit).finally(() => { veilInitSlow = false; });
+        });
+      }
+      const prompt =
+        `Translate the string values of this JSON object from ${from.toUpperCase()} to ${to.toUpperCase()}. ` +
+        `Keep the keys unchanged. Reply with the JSON object only, without commentary.\n${JSON.stringify(obj)}`;
+      const res = await withTimeout(model.generateContent(prompt), VEIL_MODEL_CALL_TIMEOUT_MS, "Firebase AI Logic request");
+      const parsed = parseJsonReply(res.response.text());
+      if (parsed && Object.keys(obj).every((k) => typeof parsed[k] === "string")) {
+        const raw = res.response.inferenceSource;
+        return { values: parsed, source: raw ? sourceLabel(raw) : "UNKNOWN" };
+      }
+      reportError(`Firebase AI Logic reply was not the expected JSON (${plan.route})`, new Error("unparseable reply"));
+    } catch (err) {
+      // Never log the prompt or any form value here; only the error object.
+      if (/timeout/.test(err?.message || "")) run.modelTimedOut = true;
+      reportError(`Firebase AI Logic request failed (${plan.route})`, err);
+    }
+  }
+  if (plan.allowTranslatorApi && "Translator" in globalThis) {
+    try {
+      const values = {};
+      for (const [k, v] of Object.entries(obj)) {
+        values[k] = v.trim() ? await veilChromeTranslate(v, from, to, run) : v;
+      }
+      return { values, source: SOURCE.CHROME_TRANSLATOR };
+    } catch (err) {
+      reportError("Chrome Translator API failed", err);
+    }
+  }
+  return { values: { ...obj }, source: SOURCE.NOT_TRANSLATED };
+}
+
+/**
+ * Translate ONE form label through the PJAY pivot (source -> toPjay -> fromPjay -> target), deterministic and on-device.
+ * Only form labels (public text) go in, never answers or PII values. Returns the label or null when the pivot is
+ * unavailable or not complete. Nothing from the lexer (unknown words, partial flag, errors) is logged or shown.
+ */
+function veilPivotLabel(label, from, to) {
+  if (!isPjayReady()) return null;
+  const ids = pivotLangIds(pjayLangs(), from, to);
+  if (!ids) return null;
+  try {
+    const a = toPjay(label, ids.fromId);
+    const b = fromPjay(a.pjay, ids.toId);
+    return pivotAccepted(a, b) ? stripPivotTerminator(b.text) : null;
+  } catch {
+    return null; // error text is dropped on purpose: it could contain the translated words
+  }
+}
+
+/** Detect the form language: on-device Chrome LanguageDetector when available, otherwise the declared lang attribute. */
+async function veilDetectFormLanguage() {
+  const form = document.getElementById("veil-form");
+  const declared = (form.getAttribute("lang") || "und").toLowerCase().split("-")[0];
+  if ("LanguageDetector" in globalThis) {
+    try {
+      const sample = Object.values(veilOriginals.fields).map((f) => `${f.label}. ${f.hint}.`).join(" ");
+      const detector = await withTimeout(globalThis.LanguageDetector.create(), VEIL_TRANSLATOR_TIMEOUT_MS, "LanguageDetector");
+      const results = await detector.detect(sample);
+      const top = results?.[0];
+      if (top && top.confidence >= 0.6 && /^[a-z]{2,3}/i.test(top.detectedLanguage)) {
+        return { lang: top.detectedLanguage.toLowerCase().split("-")[0], by: "CHROME_LANGUAGE_DETECTOR (on-device)" };
+      }
+    } catch (err) {
+      reportError("Chrome LanguageDetector failed (using the declared form language)", err);
+    }
+  }
+  return { lang: declared, by: "DECLARED_LANG_ATTRIBUTE" };
+}
+
+function setVeilStatus(text, cls) {
+  const badge = document.getElementById("veil-status");
+  badge.textContent = text;
+  badge.className = `badge ${cls}`;
+}
+
+function veilAnswerPolicyText(f, offline) {
+  if (f.sensitivity === "sensitive_pii") return `answer: ${SOURCE.NOT_SENT_PII} (stays on this device, not translated)`;
+  return `answer: translated back on submit (${offline ? "on-device only" : "on-device preferred, cloud fallback"})`;
+}
+
+function renderVeilQuestions(userLang, offline) {
+  for (const f of veilFieldElements()) {
+    const q = veilState.questionAudit[f.id];
+    f.src.textContent = q
+      ? `question (${veilState.formLang.toUpperCase()} to ${userLang.toUpperCase()}): label=${q.source.label}, hint=${q.source.hint}, placeholder=${q.source.placeholder} | ${veilAnswerPolicyText(f, offline)}`
+      : "";
+  }
+}
+
+function resetVeilToOriginal() {
+  for (const f of veilFieldElements()) {
+    const o = veilOriginals.fields[f.id];
+    f.label.textContent = o.label;
+    f.hint.textContent = o.hint;
+    f.control.setAttribute("placeholder", o.placeholder);
+    f.src.textContent = "";
+  }
+  for (const el of document.querySelectorAll("#veil-form [data-veil='text']")) {
+    el.textContent = veilOriginals.chrome[el.id];
+  }
+  document.getElementById("veil-chrome-src").textContent = "";
+  document.getElementById("veil-form").setAttribute("lang", veilState.formLang || "de");
+}
+
+function disableVeil() {
+  veilState.token++;
+  veilState.on = false;
+  veilState.questionAudit = {};
+  resetVeilToOriginal();
+  const btn = document.getElementById("btn-veil-toggle");
+  btn.setAttribute("aria-pressed", "false");
+  btn.textContent = "Enable Living Veil";
+  setVeilStatus("Veil: off (original form)", "warn");
+  document.getElementById("veil-detect-info").textContent = "";
+}
+
+async function enableVeil() {
+  const run = newVeilRun();
+  // Runs inside the click handler: start the on-device model setup while the user gesture is fresh.
+  void ensureDeviceModelInitialized();
+  const token = ++veilState.token;
+  const offline = document.getElementById("chk-offline").checked;
+  const userLang = document.getElementById("sel-veil-lang").value;
+  const btn = document.getElementById("btn-veil-toggle");
+  btn.setAttribute("aria-pressed", "true");
+  btn.textContent = "Disable Living Veil";
+  setVeilStatus("Veil: translating questions...", "accent");
+  runMarcusSentinel("veil enabled");
+
+  const detected = await veilDetectFormLanguage();
+  if (token !== veilState.token) return;
+  veilState.formLang = detected.lang;
+  veilState.detectedBy = detected.by;
+  const info = document.getElementById("veil-detect-info");
+  info.textContent = `Form language: ${detected.lang.toUpperCase()} (detected by ${detected.by}). Your language: ${userLang.toUpperCase()}.`;
+
+  if (detected.lang === userLang) {
+    veilState.on = true;
+    setVeilStatus("Veil: on (form is already in your language, nothing translated)", "ok");
+    return;
+  }
+
+  // Still inside the click gesture window: start the Translator download/creation now (needs a user gesture).
+  if ("Translator" in globalThis) {
+    veilGetTranslator(detected.lang, userLang).catch(() => { }); // error text is not shown; the later call reports failures
+  }
+  const questionAudit = {};
+  let failed = 0;
+  for (const f of veilFieldElements()) {
+    const o = veilOriginals.fields[f.id];
+    const chars = (o.label + o.hint + o.placeholder).length;
+    const plan = planQuestion(chars, offline, decideSparkRoute);
+    // 1) deterministic PJAY pivot for the label, 2) hybrid model / Chrome Translator for what the pivot did not cover.
+    // Marcus: instruction-like text in the form is replaced before any translator or model sees it.
+    const q = { label: blockInjection(o.label).text, hint: blockInjection(o.hint).text, placeholder: blockInjection(o.placeholder).text };
+    const pivoted = plan.allowTranslatorApi ? veilPivotLabel(q.label, detected.lang, userLang) : null;
+    const rest = pivoted === null ? { label: q.label, hint: q.hint, placeholder: q.placeholder } : { hint: q.hint, placeholder: q.placeholder };
+    const { values, source } = await veilTranslateGroup(rest, detected.lang, userLang, plan, run);
+    if (token !== veilState.token) return;
+    const labelText = pivoted === null ? values.label : pivoted;
+    f.label.textContent = labelText;
+    f.hint.textContent = values.hint;
+    f.control.setAttribute("placeholder", values.placeholder);
+    questionAudit[f.id] = {
+      sparkRoute: plan.route,
+      source: { label: pivoted === null ? source : SOURCE.PJAY_PIVOT, hint: source, placeholder: source },
+    };
+    if (pivoted === null && source === SOURCE.NOT_TRANSLATED) failed++;
+  }
+  const chromeEls = Array.from(document.querySelectorAll("#veil-form [data-veil='text']"));
+  const chromeGroup = Object.fromEntries(chromeEls.map((el) => [el.id, blockInjection(veilOriginals.chrome[el.id]).text]));
+  const chromePlan = planQuestion(Object.values(chromeGroup).join("").length, offline, decideSparkRoute);
+  const chrome = await veilTranslateGroup(chromeGroup, detected.lang, userLang, chromePlan, run);
+  if (token !== veilState.token) return;
+  for (const el of chromeEls) el.textContent = chrome.values[el.id];
+  document.getElementById("veil-chrome-src").textContent = `title, intro, button: ${chrome.source} (route ${chromePlan.route})`;
+  questionAudit["_form_texts"] = { sparkRoute: chromePlan.route, source: { text: chrome.source } };
+
+  veilState.questionAudit = questionAudit;
+  veilState.on = true;
+  document.getElementById("veil-form").setAttribute("lang", userLang);
+  renderVeilQuestions(userLang, offline);
+  if (failed === Object.keys(questionAudit).length - 1) {
+    setVeilStatus("Veil: on, but no translator was available (questions left in the original language)", "danger");
+  } else {
+    setVeilStatus(`Veil: on (${detected.lang.toUpperCase()} to ${userLang.toUpperCase()})`, failed ? "warn" : "ok");
+  }
+}
+
+document.getElementById("btn-veil-toggle").addEventListener("click", () => {
+  if (veilState.on || document.getElementById("btn-veil-toggle").getAttribute("aria-pressed") === "true") {
+    disableVeil();
+  } else {
+    void enableVeil();
+  }
+});
+
+document.getElementById("sel-veil-lang").addEventListener("change", () => {
+  if (veilState.on) void enableVeil();
+});
+
+document.getElementById("veil-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  void ensureDeviceModelInitialized(); // submit is a user gesture
+  const run = newVeilRun();
+  const offline = document.getElementById("chk-offline").checked;
+  const userLang = document.getElementById("sel-veil-lang").value;
+  const formLang = veilState.formLang || document.getElementById("veil-form").getAttribute("lang") || "de";
+  const translateNeeded = veilState.on && formLang !== userLang;
+  const fields = veilFieldElements();
+  const piiValues = fields.filter((f) => f.sensitivity === "sensitive_pii").map((f) => f.control.value);
+
+  const translatedFields = {};
+  const routingAudit = {};
+  for (const f of fields) {
+    const value = f.control.value;
+    const plan = planAnswer({ sensitivity: f.sensitivity, value, offline, piiValues }, decideSparkRoute);
+    const audit = {
+      sensitivity: f.sensitivity,
+      chars: value.length,
+      sparkRoute: plan.route,
+      wasmCoreActive: isWasmReady(),
+      veilAction: plan.action,
+      questionSource: veilState.questionAudit[f.id]?.source || { label: SOURCE.NOT_TRANSLATED, hint: SOURCE.NOT_TRANSLATED, placeholder: SOURCE.NOT_TRANSLATED },
+    };
+    let out = value;
+    let source = plan.source;
+    if (plan.action === "withhold") {
+      out = "[WITHHELD: sensitive PII requires cryptographic identity verification]";
+    } else if (plan.action !== "passthrough") {
+      if (!value.trim() || !translateNeeded) {
+        source = SOURCE.NOT_TRANSLATED;
+      } else {
+        const { cleanText } = sanitizeWithMarcusAurelius(value);
+        const res = await veilTranslateGroup({ answer: cleanText }, userLang, formLang, plan, run);
+        out = res.values.answer;
+        source = res.source;
+      }
+    }
+    audit.answerSource = source;
+    routingAudit[f.id] = audit;
+    translatedFields[f.id] = out;
+    const q = veilState.questionAudit[f.id];
+    f.src.textContent =
+      `${q ? `question: label=${q.source.label}, hint=${q.source.hint} | ` : ""}route${isWasmReady() ? " (WASM)" : ""}: ${plan.route} | answer: ${source}`;
+  }
+
+  const questionAudit = veilState.questionAudit;
+  const envelope = {
+    mode: "living_veil",
+    targetLang: formLang,
+    userLang,
+    veilEnabled: veilState.on,
+    formLanguageDetectedBy: veilState.detectedBy || "NOT_DETECTED (veil never enabled)",
+    offline,
+    routingAudit,
+    questionAudit,
+    sentinel: (({ findings, noAutofill, requiresExtraConfirm, reason }) => ({ findings, noAutofill, requiresExtraConfirm, reason }))(runMarcusSentinel("submit")),
+    translatedFields,
+  };
+  const cryptoProof = await signPayload(JSON.stringify(envelope));
+
+  // The full output (with the filled-in PII) stays on screen only. The copy that the Firestore / SQL Connect buttons
+  // may upload carries no PII values; the proof hash covers the full envelope.
+  const piiIds = fields.filter((f) => f.sensitivity === "sensitive_pii").map((f) => f.id);
+  const uploadSafeFields = Object.fromEntries(
+    Object.entries(translatedFields).map(([id, v]) => [id, piiIds.includes(id) ? "[PII_NOT_STORED]" : v])
+  );
+  lastSignedEnvelope = { ...envelope, translatedFields: uploadSafeFields, cryptoProof, cloudflareAttestation: { status: "not-called-veil" } };
+  document.getElementById("output-log").textContent = JSON.stringify({ ...envelope, cryptoProof }, null, 2);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Personal Agent: local encrypted vault. Structuring uses ONLY the on-device model (never the cloud).
+// ---------------------------------------------------------------------------------------------
+function idbStore() {
+  const open = () =>
+    new Promise((resolve, reject) => {
+      const req = indexedDB.open("utl_personal_vault", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("kv");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  const run = async (mode, fn) => {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const t = db.transaction("kv", mode);
+      const req = fn(t.objectStore("kv"));
+      t.oncomplete = () => { db.close(); resolve(req?.result); };
+      t.onerror = () => { db.close(); reject(t.error); };
+    });
+  };
+  return {
+    get: (k) => run("readonly", (s) => s.get(k)),
+    set: (k, v) => run("readwrite", (s) => s.put(v, k)),
+    clear: () => run("readwrite", (s) => s.clear()),
+  };
+}
+
+const personalVault = createVault({
+  store: idbStore(),
+  subtle: crypto.subtle,
+  randomBytes: (n) => crypto.getRandomValues(new Uint8Array(n)),
+  isVerified: () => identityVerified,
+});
+let paData = {};
+let paSuggestions = [];
+let paOnDeviceInit = null;
+
+function paInfo(text) {
+  document.getElementById("pa-info").textContent = text;
+}
+function paInput(key) {
+  return document.getElementById(`pa-f-${key}`);
+}
+function paSetEditing(on) {
+  for (const f of VAULT_FIELDS) paInput(f.key).readOnly = !on;
+  document.getElementById("btn-pa-save").disabled = !on;
+  document.getElementById("btn-pa-cancel").disabled = !on;
+  document.getElementById("btn-pa-edit").disabled = on;
+}
+function buildPersonalAgentFields() {
+  const box = document.getElementById("pa-fields");
+  for (const f of VAULT_FIELDS) {
+    const wrap = document.createElement("div");
+    const label = document.createElement("label");
+    label.htmlFor = `pa-f-${f.key}`;
+    label.textContent = f.label;
+    const row = document.createElement("div");
+    row.className = "row";
+    const input = document.createElement("input");
+    input.id = `pa-f-${f.key}`;
+    input.type = "password"; // masked until the user reveals it
+    input.autocomplete = "off";
+    input.readOnly = true;
+    input.style.flex = "1";
+    const reveal = document.createElement("button");
+    reveal.type = "button";
+    reveal.className = "secondary";
+    reveal.textContent = "Reveal";
+    reveal.addEventListener("click", () => {
+      const hidden = input.type === "password";
+      input.type = hidden ? "text" : "password";
+      reveal.textContent = hidden ? "Hide" : "Reveal";
+    });
+    row.append(input, reveal);
+    wrap.append(label, row);
+    box.appendChild(wrap);
+  }
+}
+
+async function refreshPersonalAgentUi() {
+  const unlocked = personalVault.isUnlocked();
+  const state = document.getElementById("pa-state");
+  state.textContent = unlocked ? "Unlocked" : "Locked";
+  state.className = `badge ${unlocked ? "ok" : "danger"}`;
+  const idBadge = document.getElementById("pa-identity");
+  idBadge.textContent = unlocked ? document.getElementById("auth-status").textContent : "Identity not verified";
+  idBadge.className = `badge ${unlocked ? "ok" : "warn"}`;
+  document.getElementById("pa-body").hidden = !unlocked;
+  if (!unlocked) {
+    paData = {};
+    for (const f of VAULT_FIELDS) paInput(f.key).value = "";
+    document.getElementById("pa-suggest").replaceChildren();
+    document.getElementById("btn-pa-apply").hidden = true;
+    return;
+  }
+  try {
+    paData = await personalVault.read();
+  } catch (err) {
+    paData = {};
+    paInfo(`Vault could not be read (${err?.name || "error"}). You can start a new one with Edit.`);
+  }
+  for (const f of VAULT_FIELDS) paInput(f.key).value = paData[f.key] || "";
+  paSetEditing(false);
+}
+
+/** On-device only. initializeDeviceModel() must start from a user gesture, so this is called inside the click handler. */
+function paEnsureOnDeviceModel() {
+  if (!firebaseOnDeviceModel) return Promise.reject(new Error("Firebase AI Logic is not initialized"));
+  if (typeof firebaseOnDeviceModel.initializeDeviceModel !== "function") return Promise.resolve();
+  if (!paOnDeviceInit) {
+    paOnDeviceInit = Promise.resolve(firebaseOnDeviceModel.initializeDeviceModel()).catch((err) => {
+      paOnDeviceInit = null;
+      throw err;
+    });
+  }
+  return paOnDeviceInit;
+}
+
+document.getElementById("btn-pa-structure").addEventListener("click", async () => {
+  const text = document.getElementById("pa-text").value;
+  if (!text.trim()) return paInfo("Write a few words about yourself first.");
+  if (!personalVault.isUnlocked()) return paInfo("Locked.");
+  paInfo("Structuring on-device...");
+  try {
+    const init = paEnsureOnDeviceModel(); // starts inside the click
+    await withTimeout(init, 60000, "On-device model init");
+    const res = await withTimeout(firebaseOnDeviceModel.generateContent(extractionPrompt(text)), 60000, "On-device extraction");
+    const fields = parseExtraction(res.response.text());
+    if (!fields || Object.keys(fields).length === 0) throw new Error("no fields recognised");
+    for (const f of VAULT_FIELDS) if (fields[f.key]) paInput(f.key).value = fields[f.key];
+    paSetEditing(true);
+    paInfo("Review the extracted values (use Reveal), then press Save fields. Nothing was sent anywhere.");
+  } catch (err) {
+    // Never fall back to the cloud for personal data. The user text is not logged.
+    console.warn(`[UTL] On-device structuring unavailable: ${err?.name || "error"}`);
+    paSetEditing(true);
+    paInfo(`On-device model is not available or gave no usable result (${err?.name || "error"}). Nothing was sent anywhere; fill in the fields by hand and press Save fields.`);
+  }
+});
+
+document.getElementById("btn-pa-edit").addEventListener("click", () => paSetEditing(true));
+document.getElementById("btn-pa-cancel").addEventListener("click", () => { paInfo(""); void refreshPersonalAgentUi(); });
+document.getElementById("btn-pa-save").addEventListener("click", async () => {
+  try {
+    const next = sanitizeFields(Object.fromEntries(VAULT_FIELDS.map((f) => [f.key, paInput(f.key).value])));
+    await personalVault.write(next);
+    paInfo(`Saved ${Object.keys(next).length} field(s), encrypted on this device.`);
+    await refreshPersonalAgentUi();
+  } catch (err) {
+    paInfo(`Save failed (${err?.name || "error"}).`);
+  }
+});
+document.getElementById("btn-pa-forget").addEventListener("click", async () => {
+  if (!personalVault.isUnlocked()) return;
+  if (!globalThis.confirm("Delete the whole personal vault (data and key) from this browser?")) return;
+  try {
+    await personalVault.forgetAll();
+    paInfo("Vault deleted.");
+    await refreshPersonalAgentUi();
+  } catch (err) {
+    paInfo(`Forget failed (${err?.name || "error"}).`);
+  }
+});
+
+document.getElementById("btn-pa-autofill").addEventListener("click", () => {
+  const list = document.getElementById("pa-suggest");
+  list.replaceChildren();
+  const scan = runMarcusSentinel("before autofill");
+  const all = personalVault.isUnlocked() ? suggestAutofill(paData).filter((s) => document.getElementById(s.fieldId)) : [];
+  paSuggestions = filterAutofill(all, scan);
+  for (const s of paSuggestions) {
+    const li = document.createElement("li");
+    li.textContent = `${document.querySelector(`label[for="${s.fieldId}"]`)?.textContent || s.fieldId}: ${s.value}`;
+    list.appendChild(li);
+  }
+  document.getElementById("btn-pa-apply").hidden = paSuggestions.length === 0;
+  const skipped = all.length - paSuggestions.length;
+  paInfo(
+    (paSuggestions.length ? "Check the proposed values, then press Apply all suggestions." : "Nothing to suggest: the vault has no matching fields.") +
+      (skipped ? ` Marcus blocked ${skipped} field(s).` : "") +
+      (scan.requiresExtraConfirm ? " Marcus warns about where this form submits; you will be asked to confirm." : "")
+  );
+});
+document.getElementById("btn-pa-apply").addEventListener("click", () => {
+  const scan = runMarcusSentinel("before autofill");
+  const safe = filterAutofill(paSuggestions, scan);
+  if (scan.requiresExtraConfirm) {
+    const where = scan.findings.filter((f) => f.kind.endsWith("_action")).map((f) => f.detail).join("; ");
+    if (!globalThis.confirm(`Marcus warning: ${where}. Fill your personal data into this form anyway?`)) {
+      return paInfo("Autofill cancelled.");
+    }
+  }
+  paSuggestions = safe;
+  for (const s of paSuggestions) {
+    const el = document.getElementById(s.fieldId);
+    el.value = s.value;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  paInfo(`Filled ${paSuggestions.length} field(s) locally.`);
+});
+
+document.getElementById("btn-marcus-scan").addEventListener("click", () => runMarcusSentinel("manual scan"));
+
+buildPersonalAgentFields();
+void refreshPersonalAgentUi();
+
+captureVeilOriginals();
 async function bootstrap() {
   initGamepadAndTvNavigation();
 
   const wasmBadge = document.getElementById("wasm-status");
   const wasmResult = await initWasmCore();
+  const pjayResult = await initPjayWasm();
+  console.info(`[UTL] PJAY pivot: ${pjayResult.ready ? `ready (packs: ${pjayResult.langs.join(", ")})` : "unavailable"}`);
   if (wasmBadge) {
     if (wasmResult.ready) {
       wasmBadge.textContent = `WASM Core: Active (ABI v${wasmResult.abiVersion})`;
