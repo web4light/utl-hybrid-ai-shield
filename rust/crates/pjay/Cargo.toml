@@ -1,0 +1,10 @@
+[package]
+name = "pjay"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "Apache-2.0" # Modified for utl-hybrid-ai-shield: the workspace default is GPL-3.0-only, this crate keeps its upstream license
+description = "PJAY pivot language (part C, in progress)"
+
+[lints]
+workspace = true

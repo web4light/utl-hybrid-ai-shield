@@ -1,0 +1,13 @@
+# Outcome classification vectors (core.js classify, Rust pjay::outcome::classify, Ada Outcome_Kind). TAB separated; lists are comma separated, "-" = empty.
+# src, tgt, mode (table|off), to_unknown, from_unknown, from_partial (0|1), unmapped, expect (SIC|TRANSLATED|PARTIAL|NON:<reason>)
+cs	cs	table	-	-	0	-	SIC
+cs	en	table	-	-	0	-	TRANSLATED
+cs	en	table	Praha	-	1	-	PARTIAL
+cs	en	table	-	xx	1	-	PARTIAL
+cs	en	table	-	-	1	-	PARTIAL
+cs	en	table	a	a	1	-	PARTIAL
+cs	en	table	-	-	0	lemma	NON:no_target_word
+cs	en	table	Praha	-	1	lemma	NON:no_target_word
+cs	en	off	-	-	0	-	NON:translation_off
+cs	cs	off	-	-	0	-	SIC
+en	cs	off	Praha	-	1	lemma	NON:translation_off

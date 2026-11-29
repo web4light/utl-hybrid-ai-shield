@@ -1,0 +1,60 @@
+# PJAY shared vectors, read by crates/pjay/tests/vectors.rs and spark/tests/pjay_vectors_main.adb.
+# Columns (tab separated): id, input, token kinds, parse result, err_pos, canonical, lex error.
+# Input macros: <empty> is the empty text; <T> is a tab byte; <rep:N:text> is text repeated N times (text may hold spaces).
+# Token kinds are a comma list (- for none) or #N to compare only the token count. err_pos is the parser token index.
+# Lex error is lex_ok or name@byte-position (1-based). The canonical column uses the same macros, - when the parse failed.
+valid_basic	salve amicus .	lemma,lemma,period	ok	0	salve amicus .	lex_ok
+valid_negation	salve amicus , hodie ego NON venire .	lemma,lemma,comma,lemma,lemma,non,lemma,period	ok	0	salve amicus , hodie ego NON venire .	lex_ok
+valid_question	ubi esse amicus ?	lemma,lemma,lemma,question	ok	0	ubi esse amicus ?	lex_ok
+valid_bang	salve !	lemma,bang	ok	0	salve !	lex_ok
+valid_two_sentences	salve . vale .	lemma,period,lemma,period	ok	0	salve . vale .	lex_ok
+valid_loose_spacing	salve   amicus,hodie.	lemma,lemma,comma,lemma,period	ok	0	salve amicus , hodie .	lex_ok
+valid_sic	SIC .	sic,period	ok	0	SIC .	lex_ok
+valid_sic_question	SIC ?	sic,question	ok	0	SIC ?	lex_ok
+valid_phases	Veni Vidi Vici Vade .	veni,vidi,vici,vade,period	ok	0	Veni Vidi Vici Vade .	lex_ok
+valid_number	ego videre 42 amicus .	lemma,lemma,number,lemma,period	ok	0	ego videre 42 amicus .	lex_ok
+valid_big_number	12345678901234567890 .	number,period	ok	0	12345678901234567890 .	lex_ok
+valid_literal	ego videre "Praha" .	lemma,lemma,literal,period	ok	0	ego videre "Praha" .	lex_ok
+valid_escape_u	ego videre "P\u0159\u00EDbram" .	lemma,lemma,literal,period	ok	0	ego videre "P\u0159\u00EDbram" .	lex_ok
+valid_escape_big_u	ego videre "\U01F600" .	lemma,lemma,literal,period	ok	0	ego videre "\U01F600" .	lex_ok
+valid_comma_first	, salve .	comma,lemma,period	ok	0	, salve .	lex_ok
+latratus_ends_sentence	ego Latratus!	lemma,latratus	ok	0	ego Latratus!	lex_ok
+latratus_alone	Latratus!	latratus	ok	0	Latratus!	lex_ok
+latratus_then_sentence	Latratus! salve .	latratus,lemma,period	ok	0	Latratus! salve .	lex_ok
+latratus_in_middle	salve Latratus! vale .	lemma,latratus,lemma,period	ok	0	salve Latratus! vale .	lex_ok
+latratus_then_period	Latratus! .	latratus,period	err_empty	2	-	lex_ok
+empty	<empty>	-	err_empty	0	-	lex_ok
+spaces_only	<rep:3: >	-	err_empty	0	-	lex_ok
+only_period	.	period	err_empty	1	-	lex_ok
+missing_terminator	salve amicus	lemma,lemma	err_no_terminator	2	-	lex_ok
+non_without_lemma_at_end	ego NON	lemma,non	err_non_without_lemma	2	-	lex_ok
+non_without_lemma_period	ego NON .	lemma,non,period	err_non_without_lemma	2	-	lex_ok
+non_before_literal	NON "x" .	non,literal,period	err_non_without_lemma	1	-	lex_ok
+non_before_non	NON NON venire .	non,non,lemma,period	err_non_without_lemma	1	-	lex_ok
+lex_unknown_word	foo bar .	-	err_lexer	0	-	lex_unknown_word@1
+lex_unknown_word_later	salve foo .	lemma	err_lexer	0	-	lex_unknown_word@7
+lex_unknown_capitalised_lemma	Salve .	-	err_lexer	0	-	lex_unknown_word@1
+lex_unknown_marker_case	sic .	-	err_lexer	0	-	lex_unknown_word@1
+lex_latratus_without_bang	Latratus .	-	err_lexer	0	-	lex_unknown_word@1
+lex_word_too_long	<rep:25:a> .	-	err_lexer	0	-	lex_unknown_word@1
+lex_word_24_letters_unknown	<rep:24:a> .	-	err_lexer	0	-	lex_unknown_word@1
+lex_bad_byte_tab	salve<T>amicus .	lemma	err_lexer	0	-	lex_bad_byte@6
+lex_bad_byte_non_ascii	salve č .	lemma	err_lexer	0	-	lex_bad_byte@7
+lex_bad_byte_apostrophe	ego 'x' .	lemma	err_lexer	0	-	lex_bad_byte@5
+lex_bad_byte_hyphen	salve-amicus .	lemma	err_lexer	0	-	lex_bad_byte@6
+lex_unterminated_literal	ego "abc	lemma	err_lexer	0	-	lex_bad_byte@5
+lex_bad_escape_stray	ego videre "a\b" .	lemma,lemma	err_lexer	0	-	lex_bad_escape@14
+lex_bad_escape_short	"\u12" .	-	err_lexer	0	-	lex_bad_escape@2
+lex_bad_escape_lower_hex	"\u00e9" .	-	err_lexer	0	-	lex_bad_escape@2
+lex_bad_escape_surrogate	"\uD800" .	-	err_lexer	0	-	lex_bad_escape@2
+lex_bad_escape_out_of_range	"\U110000" .	-	err_lexer	0	-	lex_bad_escape@2
+lex_literal_64_bytes_ok	"<rep:64:a>" .	literal,period	ok	0	"<rep:64:a>" .	lex_ok
+lex_literal_too_long	"<rep:65:a>" .	-	err_lexer	0	-	lex_literal_too_long@1
+lex_literal_escapes_ok	"<rep:10:\u0041>" .	literal,period	ok	0	"<rep:10:\u0041>" .	lex_ok
+lex_literal_escapes_too_long	"<rep:11:\u0041>" .	-	err_lexer	0	-	lex_literal_too_long@1
+lex_too_many_tokens	<rep:4097:et >	#4096	err_lexer	0	-	lex_too_many_tokens@12289
+sentence_64_tokens_ok	<rep:63:et >.	#64	ok	0	<rep:63:et >.	lex_ok
+sentence_too_long	<rep:64:et >.	#65	err_sentence_too_long	65	-	lex_ok
+tokens_4096_one_sentence	<rep:4095:et >.	#4096	err_sentence_too_long	65	-	lex_ok
+sentences_64_ok	<rep:64:et . >	#128	ok	0	<rep:63:et . >et .	lex_ok
+too_many_sentences	<rep:65:et . >	#130	err_too_many_sentences	129	-	lex_ok

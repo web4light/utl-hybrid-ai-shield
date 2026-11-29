@@ -1,0 +1,11 @@
+Veni4Vade
+Copyright 2026 the Veni4Vade authors
+This product is licensed under the Apache License, Version 2.0 (see LICENSE-APACHE).
+All Veni4Vade code in the original repository was written during the Kiroween 2026 submission
+period with Kiro. No source code was copied from earlier prototypes.
+This directory is a copy of crates/pjay of Veni4Vade (the PJ lexer) with the changes listed in the
+NOTICE of the repository root of utl-hybrid-ai-shield.
+Not included in this copy (present in the original project only): the vendored MediaPipe runtime
+and hand landmarker model (web/vendor/mediapipe/), the fingerspelling data (crates/pjay/data/fs/) and
+the modules fingerspell and subs_time. Their notices do not apply to this copy.
+Veni4Vade is intended to be free of charge for everyone, including blind and deaf users.

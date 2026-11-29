@@ -1,0 +1,23 @@
+[package]
+name = "utl_pjay_wasm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "GPL-3.0-only AND Apache-2.0"
+description = "Raw C ABI around the PJAY translator (derived in part from a19-core/src/abi.rs of Veni4Vade)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pjay = { path = "../pjay" }
+
+# Not `workspace = true`: the workspace forbids unsafe code, and this crate needs it in `abi` only.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"

@@ -1,0 +1,16 @@
+UTL Hybrid AI Shield, branch buildhybridai-fix
+This project is licensed under GPL-3.0-only (see LICENSE).
+Included third-party work
+-------------------------
+Veni4Vade (Kiroween 2026), Copyright 2026 the Veni4Vade authors, Apache License 2.0.
+  - rust/crates/pjay: copied from the sibling branch utl-hybrid-ai-shield-t3, which copied it from crates/pjay of
+    Veni4Vade (LICENSE-APACHE and NOTICE of that project are kept next to it). Not copied: src/fingerspell.rs,
+    src/subs_time.rs, data/fs/. Modified there: src/lib.rs, Cargo.toml (comments mark the changes).
+  - rust/tests/vectors/pjay.tsv and outcome.tsv: copied unchanged (see rust/tests/vectors/ORIGIN.md).
+  - rust/crates/utl_pjay_wasm: derived in part from crates/a19-core/src/abi.rs of Veni4Vade (raw C ABI).
+    License of that crate: GPL-3.0-only AND Apache-2.0.
+  - web/wasm/utl_pjay.wasm: binary built from the two crates above in the t3 branch (not rebuilt in this branch).
+  - web/pjay_glue.mjs: copy of loadPjay() from web/shield_gate.mjs of the t3 branch.
+The two crates keep workspace inheritance of the t3 workspace and are included as source for the WASM binary; they are
+not part of the cargo build of rust/ in this branch.
+Whether Apache-2.0 code may be combined with GPL-3.0-only in one work was not checked by a lawyer (unverified).
