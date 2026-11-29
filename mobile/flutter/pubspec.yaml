@@ -1,5 +1,5 @@
 name: utl_hybrid_ai_shield
-description: UTL Hybrid AI Shield — Multiplatformní překladač dotazníků nad Firebase AI Logic, Ada/SPARK a Rustem.
+description: UTL Hybrid AI Shield — Multiplatform questionnaire translator on top of Firebase AI Logic, with an Ada/SPARK routing model and a Rust core.
 version: 1.0.0+1
 
 environment:

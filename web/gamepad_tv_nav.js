@@ -1,5 +1,5 @@
-// 2D prostorová navigace (klávesnice / D-Pad) + HTML5 Gamepad API + 10-Foot / TV režim
-// Podporuje PS5 DualSense, Xbox ovladač, klávesnici i dotykové / desktopové rozhraní.
+// 2D spatial navigation (keyboard / D-Pad) + HTML5 Gamepad API + 10-foot / TV mode
+// Supports PS5 DualSense, Xbox controller, keyboard and touch / desktop interfaces.
 
 const FOCUSABLE_SELECTOR = [
   "button:not([disabled])",
@@ -34,11 +34,11 @@ function getFocusableCandidates(root = document) {
 }
 
 /**
- * Geometrický výběr dalšího prvku dle pravidel spatial-navigation:
- * - filtr podle okrajů (nikoli středů) s tolerancí 2px pro subpixelové zaokrouhlení,
- * - přednost mají kandidáti překrývající se na kolmé ose,
- * - záložní skórování `gap + 2.5 * perpOffset`,
- * - pokud v daném směru žádný kandidát není, vrací `null` (prohlížeč si pak posune stránku sám).
+ * Geometric selection of the next element following the spatial-navigation rules:
+ * - filter by edges (not centers) with a 2px tolerance for subpixel rounding,
+ * - candidates overlapping on the perpendicular axis take precedence,
+ * - fallback scoring `gap + 2.5 * perpOffset`,
+ * - if there is no candidate in that direction, returns `null` (the browser then scrolls by itself).
  */
 export function findSpatialCandidate(currentEl, direction, root = document) {
   const candidates = getFocusableCandidates(root);

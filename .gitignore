@@ -16,3 +16,14 @@ ios/App/Pods/
 ios/App/build/
 *.mp4
 !demo_video.mp4
+
+# Secrets and local agent state (never commit)
+.env
+.env.*
+!.env.example
+firebase-config.js
+firebase-config.json
+!firebase-config.example.json
+.agents/
+.claude/
+skills-lock.json

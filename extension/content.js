@@ -1,6 +1,6 @@
 // UTL Hybrid AI Shield — Live Multilingual Veil (Manifest V3 Content Script)
-// Automaticky detekuje jazyk stránky, přeloží štítky formuláře pro uživatele
-// a při vyplňování převádí text v reálném čase do jazyka daného webu.
+// Automatically detects the page language, translates form labels for the user
+// and converts typed text in real time into the language of the site.
 
 (async function initUtlLiveVeil() {
   const forms = Array.from(document.querySelectorAll("form"));
@@ -23,7 +23,7 @@
           return res[0].detectedLanguage.slice(0, 2).toLowerCase();
         }
       } catch {
-        // fallback níže
+        // fallback below
       }
     }
     return htmlLang || "en";
@@ -34,7 +34,7 @@
     return /pass|ssn|id|birth|card|iban|email|phone|name|passport|tax/.test(hint);
   }
 
-  /** Obranný agent Marcus Aurelius Decimus: detekuje skryté injektory, exfiltrační formuláře a prompt injection. */
+  /** Defense agent Marcus Aurelius Decimus: detects hidden injectors, exfiltrating forms and prompt injection. */
   const MarcusAureliusDecimus = {
     isHiddenTrap(el) {
       const style = globalThis.getComputedStyle(el);
@@ -114,7 +114,7 @@
           }
         });
       } catch {
-        // Fallback na lokální neexportovatelný WebCrypto P-256 klíč
+        // Fallback to a local non-extractable WebCrypto P-256 key
       }
     }
     sessionKeyPair = await crypto.subtle.generateKey(
@@ -160,7 +160,7 @@
     }
   });
 
-  // Připojení živého překladového závoje na všechna vstupní pole (v dávkách bez blokování vlákna)
+  // Attach the live translation veil to all input fields (in batches, without blocking the main thread)
   let blockedTraps = 0;
   const BATCH = 20;
   for (let i = 0; i < inputs.length; i += BATCH) {
@@ -178,7 +178,7 @@
           const pii = isSensitiveField(el);
           if (crossOrigin) {
             el.style.outline = "2px solid #f59e0b";
-            el.title = `⚠️ Marcus Aurelius: Formulář odesílá na cizí doménu (${el.form?.action || "cross-origin"}), ale zůstává hlídaný lokálně.`;
+            el.title = `⚠️ Marcus Aurelius: The form submits to a foreign domain (${el.form?.action || "cross-origin"}) but stays guarded locally.`;
           } else {
             el.style.outline = pii ? "2px solid #22c55e" : "2px solid #38bdf8";
           }
@@ -206,7 +206,7 @@
     });
   }
   if (blockedTraps > 0) {
-    badge.title = `Marcus Aurelius Decimus zablokoval ${blockedTraps} podezřelých/skrytých polí.`;
+    badge.title = `Marcus Aurelius Decimus blocked ${blockedTraps} suspicious/hidden fields.`;
   }
 
   document.body.appendChild(badge);

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "UTL Hybrid AI Shield — Form Translator & PII Guard",
   "version": "1.0.0",
-  "description": "Překládá cizojazyčné formuláře do češtiny a odpovědi zpět přes on-device Gemini Nano / Firebase AI Logic s kryptografickou ochranou PII.",
+  "description": "Translates foreign-language forms for the user and answers back, via on-device Gemini Nano / Firebase AI Logic, with cryptographic PII protection.",
   "permissions": [
     "activeTab",
     "storage"

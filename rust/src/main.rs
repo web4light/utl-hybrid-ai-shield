@@ -5,28 +5,28 @@ use utl_hybrid_shield_core::{
 fn main() {
     let mut guard = GuardState::init(TargetPlatform::WebChromeNano);
 
-    // 1. Nepodepsané citlivé PII pole musí být zablokováno
+    // 1. An unsigned sensitive PII field must be blocked
     assert_eq!(
         guard.decide_form_field_route(SensitivityLevel::SensitivePii, 120),
         InferenceRoute::Blocked
     );
 
-    // 2. Kryptografické ověření 256bitovým podpisem
+    // 2. Cryptographic verification with a 256-bit signature
     let proof = sha256_hex(b"webauthn:device:a19-pro:challenge-2026");
     assert!(guard.verify_crypto_identity(256, &proof));
 
-    // 3. Po ověření smí citlivé PII pole výhradně on-device
+    // 3. After verification a sensitive PII field may run on-device only
     assert_eq!(
         guard.decide_form_field_route(SensitivityLevel::SensitivePii, 120),
         InferenceRoute::OnDeviceOnly
     );
 
-    // 4. Dlouhý obecný popis projektu přejde na Cloud Fallback
+    // 4. A long generic project description goes to Cloud Fallback
     assert_eq!(
         guard.decide_form_field_route(SensitivityLevel::Public, 5200),
         InferenceRoute::CloudFallback
     );
 
-    println!("[UTL Hybrid AI Shield Core] Všechny kryptografické a směrovací kontroly prošly.");
+    println!("[UTL Hybrid AI Shield Core] All cryptographic and routing checks passed.");
     println!("[UTL Proof SHA-256] {proof}");
 }

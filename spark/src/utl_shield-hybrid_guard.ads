@@ -1,6 +1,6 @@
 -- ============================================================
---  Utl_Shield.Hybrid_Guard — SPARK 2022 Strážce soukromí
---  Matematicky ověřené směrování formulářů a kryptografický zámek
+--  Utl_Shield.Hybrid_Guard - SPARK 2022 Custos privatitatis
+--  Directio formarum et sera cryptographica; contracta per GNATprove tractata (numeri: v. README)
 -- ============================================================
 pragma SPARK_Mode (On);
 
@@ -38,7 +38,7 @@ package Utl_Shield.Hybrid_Guard is
       Verified_Fields   : Natural         := 0;
    end record;
 
-   -- Inicializace strážce pro konkrétní cílovou platformu
+   -- Init custodis pro suggestu destinato
    procedure Init_Guard
      (State    : out Guard_State;
       Platform : in  Target_Platform)
@@ -47,7 +47,7 @@ package Utl_Shield.Hybrid_Guard is
                   State.Active_Platform = Platform and then
                   State.Verified_Fields = 0;
 
-   -- Ověření kryptografické síly identity (min. 256 bitů)
+   -- Verificatio roboris identitatis cryptographicae (min. 256 bitorum)
    procedure Verify_Crypto_Identity
      (State      : in out Guard_State;
       Token_Bits : in     Auth_Strength;
@@ -58,7 +58,7 @@ package Utl_Shield.Hybrid_Guard is
         else
            not Verified and then not State.Identity_Verified and then State.Crypto_Strength = 0);
 
-   -- Rozhodnutí o povolené cestě překladu pole dotazníku
+   -- Decisio viae translationis permissae pro campo quaestionarii
    procedure Decide_Form_Field_Route
      (State       : in out Guard_State;
       Sensitivity : in     Sensitivity_Level;

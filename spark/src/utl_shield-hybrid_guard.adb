@@ -1,5 +1,5 @@
 -- ============================================================
---  Utl_Shield.Hybrid_Guard — Implementace směrovače a zámku
+--  Utl_Shield.Hybrid_Guard - Corpus directoris et serae
 -- ============================================================
 pragma SPARK_Mode (On);
 

@@ -30,8 +30,8 @@ namespace UtlHybridAiShield
     }
 
     /// <summary>
-    /// Univerzální C-ABI wrapper pro Unity (PC, Xbox, PS5, Android, iOS, WebGL)
-    /// + pomocný konfigurátor pro REST/WebSocket bridge.
+    /// Universal C-ABI wrapper for Unity (PC, Xbox, PS5, Android, iOS, WebGL)
+    /// + helper configurator for the REST/WebSocket bridge.
     /// </summary>
     public static class UtlHybridShieldNative
     {

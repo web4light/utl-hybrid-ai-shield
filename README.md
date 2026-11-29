@@ -1,53 +1,92 @@
 # UTL Hybrid AI Shield
 
-Cross-platform multilingual form/questionnaire translator and cryptographic PII guard built for **#BuildHybridAI 2026**, powered by **Firebase AI Logic (Hybrid Inference SDK)**, **Ada/SPARK 2022 (Platinum / Level 4)**, and **Rust**.
+Multilingual form/questionnaire translator with a PII routing guard, built for **#BuildHybridAI 2026**. The web app uses **Firebase AI Logic hybrid inference** (on-device Chrome model first, cloud Gemini otherwise). The routing rules are modeled in **Ada/SPARK 2022**; the native core is **Rust**.
 
-**Live Web Demo:** https://web4light.online/utl-hybrid-ai-shield/
+**Live demo:** https://utl-hybrid-ai-shield-256.web.app/
 
-## Why Hybrid AI?
+## What is on-device and what is cloud
 
-When filling out foreign-language questionnaires, forms, or registrations, users face two conflicting needs:
-1. **Strict Privacy for PII:** Personal identity fields (legal name, government ID, address, medical/financial inputs) must **never** leave the user's device.
-2. **High-Quality Long-Form Translation:** Complex multi-paragraph answers and technical proposals benefit from cloud-scale reasoning when local context limits are exceeded.
+| Field type | Route (`decideSparkRoute`) | What actually runs |
+|---|---|---|
+| Sensitive PII, identity not verified | `Route_Blocked` | Nothing. No model is called. |
+| Sensitive PII, identity verified, or "Offline Mode" checked | `Route_On_Device_Only` | No Firebase AI Logic call. Only the Chrome Translator API is tried (on-device, if the browser has it); otherwise a clearly marked placeholder text is shown. |
+| Short text (<= 4,000 chars) | `Route_Hybrid_Prefer_Local` | Firebase AI Logic with `InferenceMode.PREFER_ON_DEVICE`: Chrome's on-device model if available, otherwise the cloud model `gemini-3.8-flash`. |
+| Long text (> 4,000 chars) | `Route_Cloud_Fallback` | Firebase AI Logic with `InferenceMode.ONLY_IN_CLOUD` (`gemini-3.8-flash`). The text leaves the device. |
 
-**UTL Hybrid AI Shield** solves both through a single hybrid architecture verified at **Ada/SPARK Level 4**:
-- **Unsigned Sensitive PII** → `Route_Blocked` (mathematically prevented before inference).
-- **Verified Sensitive PII / Offline Mode** → `Route_On_Device_Only` (runs exclusively locally on Chrome Gemini Nano, iOS Apple Foundation Models, or Android Gemini Nano).
-- **Short Contextual Fields (`<= 4,000` chars)** → `Route_Hybrid_Prefer_Local` via Firebase AI Logic `PREFER_ON_DEVICE`.
-- **Long Essays (`> 4,000` chars)** → `Route_Cloud_Fallback` via Firebase AI Logic (Gemini Flash).
+The UI shows, per field, which source answered (`ON_DEVICE`, `IN_CLOUD`, the Chrome Translator API, or `NO_MODEL` when nothing translated). The value comes from `response.inferenceSource` of the Firebase AI Logic SDK. Errors are shown in the page (red message under the routing section) and in the browser console.
 
-## Multi-Platform Architecture
+Honest limits:
+- The routing is a decision table chosen by field sensitivity that is set by hand in the form. It does not detect PII automatically.
+- The "identity verification" is a local WebAuthn / ECDSA P-256 gate. It is not server-side authentication.
+- The text filter against prompt injection is a list of six regular expressions, not a complete defense.
 
-1. **Web Studio (`web/`):**
-   - Uses **Firebase AI Logic** (`getAI`, `getGenerativeModel` with `mode: 'prefer_on_device'`), Chrome Built-in AI fallback, **WebCrypto ECDSA P-256** identity verification, and SHA-256 cryptographic form attestation.
-2. **Chrome Extension (`extension/`):**
-   - Manifest V3 content script that scans active web `<form>` elements, classifies PII fields, and highlights `On_Device_Only` vs. `Hybrid_Prefer_Local` inputs in real time.
-3. **iOS & Android (`mobile/`):**
-   - **iOS (`mobile/ios/UtlHybridFormAgent.swift`):** On-device inference via **Apple Foundation Models** (`LanguageModelSession` on A19 Pro) + `CryptoKit` P-256 hardware-backed identity signing.
-   - **Flutter (`mobile/flutter/`):** Cross-platform client integrating `firebase_ai`, `firebase_app_check`, `firebase_remote_config`, and `cloud_firestore`.
-4. **Formal Verification & Native Core (`spark/` & `rust/`):**
-   - **Ada/SPARK 2022 (`spark/`):** `Utl_Shield.Hybrid_Guard` + C-ABI FFI bridge (`Utl_Shield.C_ABI`). Verified with `gnatprove --level=4`: **16/16 checks proved (9 Flow + 7 CVC5), 0 unproved, 0 `pragma Assume`**.
-   - **Rust (`rust/`):** Zero-dependency core implementing SHA-256 form digests, routing parity, and `gnat_ffi` bindings.
+## Formal verification: what is and is not proven
 
-## Quick Verification
+- The Ada/SPARK module `Utl_Shield.Hybrid_Guard` (`spark/`) was checked with GNATprove 14.1.1, `--level=4`: **16 verification conditions, 0 unproved**, no `pragma Assume`. GNATprove 16.1.0 has not been run on it.
+- The **web path does not run SPARK code**. `web/hybrid_form_engine.js` contains a hand-written JavaScript port of the router (`decideSparkRoute`); when available, a Rust/WASM port (`web/wasm/`) answers instead. Neither port is formally proven, and no proof of equivalence with the Ada module exists.
+- The Android app is a Capacitor wrapper around the web app. There is no Android Gemini Nano code in this repository.
 
-### Ada/SPARK Level 4 (Platinum)
+## Architecture
+
+1. **Web app (`web/`)**: Firebase AI Logic (`getAI`, `getGenerativeModel`, `InferenceMode`), Firebase App Check, Auth, Firestore, SQL Connect, WebCrypto ECDSA P-256 signing of the result, SHA-256 digest.
+2. **Chrome extension (`extension/`)**: Manifest V3 content script that classifies form fields and marks the route.
+3. **iOS and Flutter (`mobile/`)**: prototypes. The Swift file uses Apple Foundation Models (`LanguageModelSession`) and is not part of a built Xcode project; the Flutter client uses `firebase_ai`. Neither build has been verified.
+4. **SPARK model and Rust core (`spark/`, `rust/`)**: Ada/SPARK routing module with a C-ABI layer; Rust core with SHA-256, a routing port, and WASM exports.
+
+## Firebase setup
+
+1. In the [Firebase console](https://console.firebase.google.com/) open your project, go to **AI Services > AI Logic**, click **Get started** and choose the Gemini Developer API. This also enforces App Check for AI Logic.
+2. Register a web app (Project settings > Your apps) and copy the web config values.
+3. Create `web/firebase-config.json` from the template `web/firebase-config.example.json` and fill in:
+   - `apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, `appId` from the web config of step 2.
+   - `appCheckSiteKey`: the reCAPTCHA key (see step 4). **This is the place for the App Check site key.**
+   - `appCheckProvider`: `"enterprise"` (reCAPTCHA Enterprise, default) or `"v3"` (reCAPTCHA v3).
+   `firebase-config.json` is git-ignored. It is loaded by the browser at runtime; if it is missing or empty, the page shows an error instead of failing silently.
+4. **App Check**: in the console go to **Security > App Check > Apps**, register the web app with reCAPTCHA Enterprise (or v3) and copy the site key into `appCheckSiteKey`. Then enable enforcement for Firebase AI Logic.
+5. **App Check debug token (local testing)**: open `http://localhost:<port>/` (or any page with `?appcheck_debug=1`). The page sets `self.FIREBASE_APPCHECK_DEBUG_TOKEN = true` only in those two cases and the console prints `AppCheck debug token: "..."`. In the console go to **App Check > Apps > (your app) > overflow menu > Manage debug tokens** and register that token. Never commit or publish a debug token.
+6. **Restrict the web API key** (Google Cloud console > APIs & Services > Credentials): application restriction "Websites" with the referrers `utl-hybrid-ai-shield-256.web.app/*` and `localhost/*`, plus an API restriction to the Firebase APIs you use.
+7. The Firebase JS SDK version is set in one place, the import map in `web/index.html` (on-device inference needs SDK 12.5.0 or newer; `model.initializeDeviceModel()` is present from 13.0.0, which is the version used, and it is absent in 12.11.0).
+
+## Run locally
+
 ```sh
-cd spark
-gnatprove -P utl_hybrid_shield.gpr --level=4
+cp web/firebase-config.example.json web/firebase-config.json   # then fill it in
+npx http-server web -p 8080
 ```
 
-### Rust Core
+Open `http://localhost:8080/` in Chrome. (`npx serve web` also works.)
+
+## Test steps for the jury
+
+Requirements: Chrome on desktop, version 139 or newer, enough disk space for the on-device model.
+
+1. Open `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, set it to **Enabled**, restart Chrome (required by the Firebase docs for on-device inference).
+2. Open the demo URL, or the local page from the section above.
+3. Click **Prepare on-device model (Chrome 139+)**. The badge shows the download progress and then "ready". If the model is not available, the page shows the error and the cloud fallback is used.
+4. Click **Unlock with Biometrics / Passkey**. Without it, the sensitive field is blocked.
+5. Fill the three fields (the **Fill Long Test** button fills the long field with more than 4,000 characters) and click **Translate to Target Language & Sign**.
+6. Under each field, `answered by:` shows `ON_DEVICE` or `IN_CLOUD`. The signed result with the per-field routing is in the output panel.
+7. Check "Offline Mode" to force the on-device-only route: no Firebase AI Logic call is made.
+
+Verified in development: static page load and the missing-configuration error path (see below). Real on-device inference needs Chrome with Gemini Nano and was **not** verified by the author's automated checks (`unverified`).
+
+## Quick verification of the other components
+
 ```sh
+# Ada/SPARK (GNATprove 14.1.1 was used for the reported result)
+cd spark
+gnatprove -P utl_hybrid_shield.gpr --level=4
+
+# Rust core
 cd rust
 cargo test
 cargo check --features gnat_ffi
 ```
 
-### Local Web Demo
-```sh
-npx serve web
-```
+## Secrets
+
+Never commit `.env`, `firebase-config.json`, `firebase-config.js`, App Check debug tokens, or `google-services.json` / `GoogleService-Info.plist` from your own projects. Use `web/firebase-config.example.json` as the template.
 
 ## License
+
 GNU General Public License v3.0 ([LICENSE](LICENSE))

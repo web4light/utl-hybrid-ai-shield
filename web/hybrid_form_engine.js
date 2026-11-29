@@ -1,59 +1,234 @@
-// UTL Hybrid AI Shield — Firebase AI Logic (PREFER_ON_DEVICE) + SPARK Privacy Router + WebCrypto P-256
+// UTL Hybrid AI Shield - Firebase AI Logic (hybrid, PREFER_ON_DEVICE) + Firebase SQL Connect + WASM router + WebCrypto P-256 + Gamepad/TV UI
+// Firebase SDK version: ONE source of truth = the import map in index.html (bare specifiers "firebase/*").
+// Firebase web config + App Check site key are read at runtime from ./firebase-config.json (git-ignored;
+// copy firebase-config.example.json and fill it in). Nothing secret is hardcoded here.
+
+import { initWasmCore, isWasmReady, wasmDecideRoute } from "./wasm_bridge.js";
+import { initGamepadAndTvNavigation } from "./gamepad_tv_nav.js";
 
 const MAX_ON_DEVICE_CHARS = 4000;
 const CLOUDFLARE_COORDINATOR_URL = "https://api.web4light.online";
 
-/**
- * Firebase configuration (#BuildHybridAI 2026 — utl-hybrid-ai-shield-26).
- */
-const DEFAULT_FIREBASE_CONFIG = {
-  projectId: "utl-hybrid-ai-shield-26",
-  appId: "1:238775299331:web:f0587b7b83b886117c4d36",
-  storageBucket: "utl-hybrid-ai-shield-26.firebasestorage.app",
-  apiKey: "AIzaSyDStQ63zP1RnhqUSGyrwRICmhUUJS2vq3Q",
-  authDomain: "utl-hybrid-ai-shield-26.firebaseapp.com",
-  messagingSenderId: "238775299331",
-};
+const FIREBASE_CONFIG_URL = "./firebase-config.json";
+const REQUIRED_CONFIG_KEYS = ["apiKey", "authDomain", "projectId", "appId"];
+// Cloud model used as the fallback of the hybrid mode (listed in the Firebase AI Logic model docs).
+const CLOUD_MODEL = "gemini-3.8-flash";
 
-const FIREBASE_CONFIG = globalThis.UTL_FIREBASE_CONFIG || (() => {
-  try {
-    const saved = localStorage.getItem("utl_firebase_config");
-    return saved ? JSON.parse(saved) : DEFAULT_FIREBASE_CONFIG;
-  } catch {
-    return DEFAULT_FIREBASE_CONFIG;
+/** Show an error in the UI (role=alert) and in the console. Never pass user text (PII) in `err`. */
+function reportError(context, err) {
+  const detail = `${err?.name || "Error"}${err?.code ? ` [${err.code}]` : ""}: ${err?.message || String(err)}`;
+  console.error(`[UTL] ${context}: ${detail}`);
+  const box = document.getElementById("ai-error");
+  if (box) {
+    box.hidden = false;
+    box.textContent = `${context}: ${detail}`;
   }
-})();
+}
 
+/** Load the Firebase web config from firebase-config.json. Returns { config } or { error }. */
+async function loadFirebaseConfig() {
+  let raw;
+  try {
+    const res = await fetch(FIREBASE_CONFIG_URL, { cache: "no-store" });
+    if (!res.ok) {
+      return { error: `${FIREBASE_CONFIG_URL} not found (HTTP ${res.status}). Copy firebase-config.example.json to web/firebase-config.json and fill in your values.` };
+    }
+    raw = await res.json();
+  } catch (err) {
+    return { error: `${FIREBASE_CONFIG_URL} could not be read as JSON (${err?.message || err}).` };
+  }
+  const missing = REQUIRED_CONFIG_KEYS.filter((k) => typeof raw?.[k] !== "string" || raw[k].trim() === "");
+  if (missing.length > 0) {
+    return { error: `${FIREBASE_CONFIG_URL} is incomplete (empty: ${missing.join(", ")}). Fill in the values from the Firebase console.` };
+  }
+  return { config: raw };
+}
+
+/** App Check debug mode only on localhost or with ?appcheck_debug=1. */
+function isAppCheckDebugAllowed() {
+  const host = globalThis.location?.hostname || "";
+  const params = new URLSearchParams(globalThis.location?.search || "");
+  return host === "localhost" || host === "127.0.0.1" || params.get("appcheck_debug") === "1";
+}
 let identityVerified = false;
 let signingKeyPair = null;
-let firebaseAIModel = null;
+let firebaseAIModel = null; // hybrid model: InferenceMode.PREFER_ON_DEVICE
+let firebaseCloudModel = null; // InferenceMode.ONLY_IN_CLOUD, used for the long-text route
+let deviceModelInit = null; // promise of initializeDeviceModel(); must start from a user gesture
 let fbAuth = null;
 let fbDb = null;
 let fbUser = null;
+let fbDataConnect = null;
+let dcOps = null;
 let fbPhoneConfirmation = null;
 let fbRecaptchaVerifier = null;
 let lastSignedEnvelope = null;
+
+function isLocalEnvironment() {
+  const host = globalThis.location?.hostname || "";
+  const search = globalThis.location?.search || "";
+  return (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "" ||
+    search.includes("dcEmulator=1")
+  );
+}
+
+function renderLanguagePackPills(packs) {
+  const container = document.getElementById("dc-packs-list");
+  if (!container) return;
+  container.replaceChildren();
+
+  for (const pack of packs) {
+    const pill = document.createElement("span");
+    pill.className = pack.supportsOnDevice ? "badge ok" : "badge accent";
+    pill.textContent = `${pack.code.toUpperCase()} — ${pack.name} (${pack.modelVersion})`;
+    container.appendChild(pill);
+  }
+}
+
+function updateLanguageSelector(packs) {
+  const select = document.getElementById("sel-target-lang");
+  if (!select || !Array.isArray(packs) || packs.length === 0) return;
+
+  const previous = select.value;
+  select.replaceChildren();
+
+  for (const pack of packs) {
+    const opt = document.createElement("option");
+    opt.value = pack.code;
+    opt.textContent = `Target Form Language: ${pack.name}`;
+    select.appendChild(opt);
+  }
+
+  if (packs.some((p) => p.code === previous)) {
+    select.value = previous;
+  }
+}
+
+async function computePublicKeySha256() {
+  if (signingKeyPair?.publicKey) {
+    try {
+      const spki = await crypto.subtle.exportKey("spki", signingKeyPair.publicKey);
+      const hash = await crypto.subtle.digest("SHA-256", spki);
+      return Array.from(new Uint8Array(hash))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    } catch (err) {
+      reportError("Public key export failed, using last proof hash", err);
+    }
+  }
+  return lastSignedEnvelope?.cryptoProof?.sha256 || null;
+}
+
+function mapPrimaryInferenceRoute(routingAudit, offline, InferenceRoute) {
+  const routes = Object.values(routingAudit || {}).map((r) => r?.sparkRoute);
+  if (routes.includes("Route_Blocked")) return InferenceRoute.ROUTE_BLOCKED;
+  if (offline || routes.includes("Route_On_Device_Only")) return InferenceRoute.ROUTE_ON_DEVICE_ONLY;
+  if (routes.includes("Route_Cloud_Fallback")) return InferenceRoute.ROUTE_CLOUD_FALLBACK;
+  return InferenceRoute.ROUTE_HYBRID_PREFER_LOCAL;
+}
+
+async function loadSqlConnectLanguagePacks() {
+  const dcBadge = document.getElementById("dc-status");
+  const dcInfo = document.getElementById("dc-sync-info");
+  if (!fbDataConnect || !dcOps) {
+    if (dcInfo) dcInfo.textContent = "SQL Connect SDK is not initialized yet.";
+    return;
+  }
+  try {
+    const res = await dcOps.listPublicLanguagePacks(fbDataConnect);
+    const packs = res?.data?.publicLanguagePacks || [];
+    renderLanguagePackPills(packs);
+    updateLanguageSelector(packs);
+    if (dcBadge) {
+      dcBadge.textContent = isLocalEnvironment()
+        ? `SQL Connect: Emulator (127.0.0.1:9399, ${packs.length} packs)`
+        : `SQL Connect: Connected (${packs.length} packs)`;
+      dcBadge.className = "badge ok";
+    }
+    if (dcInfo) {
+      dcInfo.textContent = `Loaded ${packs.length} language pack(s) from PostgreSQL via Firebase SQL Connect.`;
+    }
+  } catch (err) {
+    if (dcBadge) {
+      dcBadge.textContent = "SQL Connect: Unavailable";
+      dcBadge.className = "badge warn";
+    }
+    if (dcInfo) {
+      dcInfo.textContent = `SQL Connect query error: ${err?.message || err}`;
+    }
+  }
+}
 
 async function initFirebaseHybridLogic() {
   const infoEl = document.getElementById("ai-backend-info");
   const authBadge = document.getElementById("fb-auth-status");
   const syncInfo = document.getElementById("fb-sync-info");
-  if (FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey) {
+  const dcBadge = document.getElementById("dc-status");
+  const dcInfo = document.getElementById("dc-sync-info");
+
+  const { config: FIREBASE_CONFIG, error: configError } = await loadFirebaseConfig();
+  if (configError) {
+    reportError("Firebase is not configured", new Error(configError));
+    if (dcBadge) {
+      dcBadge.textContent = "SQL Connect: Not configured";
+      dcBadge.className = "badge warn";
+    }
+  }
+  if (FIREBASE_CONFIG) {
     try {
       const [
         { initializeApp },
-        { getAI, getGenerativeModel, GoogleAIBackend },
+        { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode },
+        { initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider },
         authMod,
         fsMod,
+        dcMod,
+        generatedDc,
       ] = await Promise.all([
-        import("https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js"),
-        import("https://www.gstatic.com/firebasejs/12.0.0/firebase-ai.js"),
-        import("https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js"),
-        import("https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js"),
+        import("firebase/app"),
+        import("firebase/ai"),
+        import("firebase/app-check"),
+        import("firebase/auth"),
+        import("firebase/firestore"),
+        import("firebase/data-connect"),
+        import("./dataconnect/esm/index.esm.js"),
       ]);
-      const app = initializeApp(FIREBASE_CONFIG);
+
+      // appCheckSiteKey / appCheckProvider are our own keys in firebase-config.json (not part of the Firebase SDK config).
+      const { appCheckSiteKey, appCheckProvider, ...sdkConfig } = FIREBASE_CONFIG;
+      const app = initializeApp(sdkConfig);
+      // App Check must be initialized before any Firebase service is used.
+      if (isAppCheckDebugAllowed()) {
+        // Prints "AppCheck debug token: ..." to the console; register it in Firebase console > App Check > Manage debug tokens.
+        self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+      }
+      if (typeof appCheckSiteKey === "string" && appCheckSiteKey.trim() !== "") {
+        const Provider = appCheckProvider === "v3" ? ReCaptchaV3Provider : ReCaptchaEnterpriseProvider;
+        initializeAppCheck(app, {
+          provider: new Provider(appCheckSiteKey.trim()),
+          isTokenAutoRefreshEnabled: true,
+        });
+      } else {
+        reportError("App Check is not initialized", new Error('"appCheckSiteKey" is empty in firebase-config.json; Firebase AI Logic requests will be rejected while App Check is enforced.'));
+      }
       fbAuth = authMod.getAuth(app);
       fbDb = fsMod.getFirestore(app);
+      dcOps = generatedDc;
+
+      fbDataConnect = dcMod.getDataConnect(app, generatedDc.connectorConfig);
+      if (isLocalEnvironment()) {
+        dcMod.connectDataConnectEmulator(fbDataConnect, "127.0.0.1", 9399);
+        if (dcBadge) {
+          dcBadge.textContent = "SQL Connect: Emulator (127.0.0.1:9399)";
+          dcBadge.className = "badge accent";
+        }
+      } else if (dcBadge) {
+        dcBadge.textContent = "SQL Connect: Cloud";
+        dcBadge.className = "badge accent";
+      }
 
       authMod.onAuthStateChanged(fbAuth, (user) => {
         fbUser = user;
@@ -160,22 +335,119 @@ async function initFirebaseHybridLogic() {
         }
       });
 
+      // Firebase SQL Connect controls
+      document.getElementById("btn-dc-load-packs")?.addEventListener("click", loadSqlConnectLanguagePacks);
+
+      document.getElementById("btn-dc-sync-profile")?.addEventListener("click", async () => {
+        if (!fbUser) {
+          if (dcInfo) dcInfo.textContent = "Sign in with Firebase Auth first to sync your SQL profile.";
+          return;
+        }
+        try {
+          const publicKeySha256 = await computePublicKeySha256();
+          await dcOps.upsertMyProfile(fbDataConnect, {
+            email: fbUser.email || null,
+            displayName: fbUser.displayName || null,
+            publicKeySha256,
+          });
+          if (dcInfo) {
+            dcInfo.textContent = `Synced profile to PostgreSQL (${fbUser.uid}${publicKeySha256 ? ", P-256 hash attached" : ""}).`;
+          }
+        } catch (e) {
+          if (dcInfo) dcInfo.textContent = `SQL profile sync error: ${e.message}`;
+        }
+      });
+
+      document.getElementById("btn-dc-save-template")?.addEventListener("click", async () => {
+        if (!fbUser) {
+          if (dcInfo) dcInfo.textContent = "Sign in with Firebase Auth first to save a SQL template.";
+          return;
+        }
+        if (!lastSignedEnvelope?.cryptoProof?.sha256) {
+          if (dcInfo) dcInfo.textContent = "Submit and sign the form first before saving to SQL Connect.";
+          return;
+        }
+        try {
+          const publicKeySha256 = await computePublicKeySha256();
+          await dcOps.upsertMyProfile(fbDataConnect, {
+            email: fbUser.email || null,
+            displayName: fbUser.displayName || null,
+            publicKeySha256,
+          });
+
+          const inferenceRoute = mapPrimaryInferenceRoute(
+            lastSignedEnvelope.routingAudit,
+            lastSignedEnvelope.offline,
+            dcOps.InferenceRoute
+          );
+          const rolePreview = document.getElementById("f-role")?.value?.trim();
+          const title = rolePreview
+            ? `UTL Shield: ${rolePreview.slice(0, 48)}`
+            : `UTL Signed Template (${lastSignedEnvelope.targetLang.toUpperCase()})`;
+
+          const res = await dcOps.createFormTemplate(fbDataConnect, {
+            title,
+            sourceLanguage: "auto",
+            targetLanguage: lastSignedEnvelope.targetLang,
+            sha256Digest: lastSignedEnvelope.cryptoProof.sha256,
+            inferenceRoute,
+            isPiiProtected: true,
+          });
+          if (dcInfo) {
+            dcInfo.textContent = `Saved template to SQL Connect: ${res?.data?.formTemplate_insert?.id || "OK"} (${inferenceRoute}).`;
+          }
+        } catch (e) {
+          if (dcInfo) dcInfo.textContent = `SQL save error: ${e.message}`;
+        }
+      });
+
+      document.getElementById("btn-dc-load-templates")?.addEventListener("click", async () => {
+        if (!fbUser) {
+          if (dcInfo) dcInfo.textContent = "Sign in with Firebase Auth first to load your SQL templates.";
+          return;
+        }
+        try {
+          const res = await dcOps.listMyFormTemplates(fbDataConnect);
+          const items = res?.data?.formTemplates || [];
+          document.getElementById("output-log").textContent = JSON.stringify({ sqlConnectTemplates: items }, null, 2);
+          if (dcInfo) {
+            dcInfo.textContent = `Loaded ${items.length} form template(s) from PostgreSQL.`;
+          }
+        } catch (e) {
+          if (dcInfo) dcInfo.textContent = `SQL load error: ${e.message}`;
+        }
+      });
+
       const ai = getAI(app, { backend: new GoogleAIBackend() });
       firebaseAIModel = getGenerativeModel(ai, {
-        model: "gemini-3.8-flash",
-        mode: "prefer_on_device",
+        mode: InferenceMode.PREFER_ON_DEVICE,
+        inCloudParams: { model: CLOUD_MODEL },
       });
-      infoEl.textContent = "Active backend: Firebase Auth + Firestore + Firebase AI Logic SDK (PREFER_ON_DEVICE -> Gemini Nano / gemini-3.8-flash).";
+      firebaseCloudModel = getGenerativeModel(ai, {
+        mode: InferenceMode.ONLY_IN_CLOUD,
+        inCloudParams: { model: CLOUD_MODEL },
+      });
+      document.getElementById("btn-init-device-model")?.addEventListener("click", () => {
+        void ensureDeviceModelInitialized();
+      });
+      infoEl.textContent = `Active backend: Firebase Auth + Firestore + Firebase SQL Connect + Firebase AI Logic hybrid (PREFER_ON_DEVICE: Chrome on-device model if available, otherwise cloud ${CLOUD_MODEL}).`;
+
+      await loadSqlConnectLanguagePacks();
       return;
     } catch (err) {
-      infoEl.textContent = `Firebase SDK fallback (${err.message}). Using local Chrome Built-in AI / demo layer.`;
+      reportError("Firebase SDK initialization failed", err);
+      infoEl.textContent = "Firebase SDK unavailable. Falling back to the local Chrome Built-in AI / WASM demo layer.";
+      if (dcBadge) {
+        dcBadge.textContent = "SQL Connect: Offline Fallback";
+        dcBadge.className = "badge warn";
+      }
     }
   }
 
   if ("LanguageModel" in globalThis || "Translator" in globalThis) {
-    infoEl.textContent = "Active backend: Chrome Built-in AI (Gemini Nano on-device) + Firebase AI Logic + Cloudflare Edge.";
+    infoEl.textContent = "Local demo mode (Firebase AI Logic is NOT active): Chrome Built-in AI APIs detected, JS/WASM router port, WebCrypto P-256.";
   } else {
-    infoEl.textContent = "Multi-Cloud Ready: SPARK router + WebCrypto P-256 + Firebase AI Logic + Cloudflare Edge (api.web4light.online).";
+    infoEl.textContent = "Local demo mode (Firebase AI Logic is NOT active): no Chrome Built-in AI APIs detected, JS/WASM router port, WebCrypto P-256.";
   }
 
   try {
@@ -184,13 +456,63 @@ async function initFirebaseHybridLogic() {
       const cfJson = await cfRes.json();
       infoEl.textContent += ` [Cloudflare Edge ${cfJson.edgeColo || "OK"}: KV=${cfJson.kvBindings?.translationCache ? "ON" : "OFF"}]`;
     }
-  } catch {
-    // Offline mode — continues purely on-device
+  } catch (err) {
+    // Offline mode: the app continues without the edge coordinator, but we say so.
+    console.warn(`[UTL] Cloudflare edge health check failed: ${err?.message || err}`);
+    infoEl.textContent += " [Cloudflare Edge: unreachable]";
   }
 }
 
-/** 1:1 parity with formally verified Ada/SPARK module Utl_Shield.Hybrid_Guard */
+/**
+ * Initialize the Chrome on-device model. The Firebase docs require this to run on/after a user
+ * interaction (button click, form submit) and before the first generateContent() call.
+ */
+function ensureDeviceModelInitialized() {
+  if (!firebaseAIModel) return Promise.resolve();
+  if (deviceModelInit) return deviceModelInit;
+  const status = document.getElementById("device-model-status");
+  const fail = (err) => {
+    deviceModelInit = null; // allow a retry from the next click
+    reportError("On-device model initialization failed (cloud fallback will be used)", err);
+    if (status) {
+      status.textContent = "On-device model: unavailable (cloud fallback)";
+      status.className = "badge danger";
+    }
+  };
+  if (status) {
+    status.textContent = "On-device model: preparing...";
+    status.className = "badge warn";
+  }
+  try {
+    deviceModelInit = Promise.resolve(
+      firebaseAIModel.initializeDeviceModel((progress) => {
+        if (status) status.textContent = `On-device model: downloading ${Math.round(progress * 10000) / 100}%`;
+      })
+    )
+      .then(() => {
+        if (status) {
+          status.textContent = "On-device model: ready (if this browser supports it; see answered-by label)";
+          status.className = "badge ok";
+        }
+      })
+      .catch(fail);
+  } catch (err) {
+    // e.g. the SDK in use has no initializeDeviceModel(); a synchronous throw must not break the form submit.
+    fail(err);
+    return Promise.resolve();
+  }
+  return deviceModelInit;
+}
+/**
+ * Routing decision. This is a hand-written JavaScript port of the decision table of the Ada/SPARK module
+ * Utl_Shield.Hybrid_Guard (spark/). It is NOT translated SPARK code and the port itself is not formally proven.
+ * When the Rust/WASM core is loaded, the WASM build of rust/ answers instead (also a port, not SPARK).
+ */
 export function decideSparkRoute(sensitivity, chars, offlineMode) {
+  if (isWasmReady()) {
+    const wasmRoute = wasmDecideRoute(sensitivity, chars, identityVerified, offlineMode);
+    if (wasmRoute) return wasmRoute;
+  }
   if (sensitivity === "sensitive_pii" && !identityVerified) {
     return "Route_Blocked";
   }
@@ -223,8 +545,9 @@ async function verifyCryptoIdentity() {
         }
       });
       authMethod = "Biometric Passkey (WebAuthn Platform UV) + ECDSA P-256";
-    } catch {
-      // Pokud uživatel zavře výzvu nebo zařízení nemá platform authenticator, drží se lokální neexportovatelný P-256 klíč
+    } catch (err) {
+      // User dismissed the prompt or no platform authenticator: keep the local non-extractable P-256 key.
+      console.warn(`[UTL] Passkey step skipped (${err?.name || "error"}); using local P-256 key only.`);
     }
   }
 
@@ -248,24 +571,31 @@ function sanitizeWithMarcusAurelius(text) {
   };
 }
 
+/**
+ * Translate one field. Returns { text, source } where source tells the user where the answer came from:
+ * ON_DEVICE / IN_CLOUD (reported by Firebase AI Logic via response.inferenceSource),
+ * ON_DEVICE (Chrome Translator API), or NO_MODEL (placeholder text, nothing was translated).
+ */
 async function translateFieldValue(text, targetLang, route) {
-  if (!text.trim()) return "";
+  if (!text.trim()) return { text: "", source: "EMPTY" };
   if (route === "Route_Blocked") {
-    return "[BLOCKED BY SPARK GUARD: Sensitive PII field requires cryptographic identity verification]";
+    return { text: "[BLOCKED BY ROUTE GUARD: Sensitive PII field requires cryptographic identity verification]", source: "BLOCKED" };
   }
   const { cleanText } = sanitizeWithMarcusAurelius(text);
   text = cleanText;
-
-  if (firebaseAIModel && route !== "Route_On_Device_Only") {
+  // Long text goes to the cloud-only model; short text uses the hybrid (PREFER_ON_DEVICE) model.
+  const model = route === "Route_Cloud_Fallback" ? firebaseCloudModel : firebaseAIModel;
+  if (model && route !== "Route_On_Device_Only") {
     try {
+      await ensureDeviceModelInitialized();
       const prompt = `Translate the following form answer strictly to ${targetLang.toUpperCase()} without extra commentary:\n${text}`;
-      const res = await firebaseAIModel.generateContent(prompt);
-      return res.response.text();
-    } catch {
-      // graceful fallback
+      const res = await model.generateContent(prompt);
+      return { text: res.response.text(), source: res.response.inferenceSource || "UNKNOWN" };
+    } catch (err) {
+      // Never log the prompt or the user text here (PII); only the error object.
+      reportError(`Firebase AI Logic request failed (${route})`, err);
     }
   }
-
   if ("Translator" in globalThis && targetLang !== "en") {
     try {
       const translatorPromise = (async () => {
@@ -278,16 +608,13 @@ async function translateFieldValue(text, targetLang, route) {
       const timeoutPromise = new Promise((_, reject) =>
         setTimeout(() => reject(new Error("Translator timeout")), 1500)
       );
-      return await Promise.race([translatorPromise, timeoutPromise]);
-    } catch {
-      // fallback below
+      return { text: await Promise.race([translatorPromise, timeoutPromise]), source: "ON_DEVICE (Chrome Translator API)" };
+    } catch (err) {
+      reportError("Chrome Translator API failed", err);
     }
   }
-
-  return `[${targetLang.toUpperCase()}-Translated | ${route}]: ${text}`;
-}
-
-async function signPayload(payloadJson) {
+  return { text: `[${targetLang.toUpperCase()}-Translated | ${route}]: ${text}`, source: "NO_MODEL (placeholder, not translated)" };
+}async function signPayload(payloadJson) {
   const bytes = new TextEncoder().encode(payloadJson);
   const hashBuf = await crypto.subtle.digest("SHA-256", bytes);
   const sha256 = Array.from(new Uint8Array(hashBuf))
@@ -319,6 +646,8 @@ document.getElementById("hybrid-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const offline = document.getElementById("chk-offline").checked;
   const targetLang = document.getElementById("sel-target-lang").value;
+  // Submit is a user gesture: the on-device model may be initialized now (Firebase docs requirement).
+  void ensureDeviceModelInitialized();
   const fields = ["f-name", "f-role", "f-essay"];
 
   const translatedFields = {};
@@ -329,15 +658,23 @@ document.getElementById("hybrid-form").addEventListener("submit", async (e) => {
     const val = el.value;
     const sens = el.dataset.sensitivity;
     const route = decideSparkRoute(sens, val.length, offline);
-    routingAudit[id] = { sensitivity: sens, chars: val.length, sparkRoute: route };
-    document.getElementById(`route-${id}`).textContent = `SPARK route: ${route}`;
-    translatedFields[id] = await translateFieldValue(val, targetLang, route);
+    routingAudit[id] = {
+      sensitivity: sens,
+      chars: val.length,
+      sparkRoute: route,
+      wasmCoreActive: isWasmReady(),
+    };
+    document.getElementById(`route-${id}`).textContent = `Route${isWasmReady() ? " (WASM)" : ""}: ${route}`;
+    const result = await translateFieldValue(val, targetLang, route);
+    translatedFields[id] = result.text;
+    routingAudit[id].inferenceSource = result.source;
+    document.getElementById(`route-${id}`).textContent += ` | answered by: ${result.source}`;
   }
 
   const envelope = { targetLang, offline, routingAudit, translatedFields };
   const cryptoProof = await signPayload(JSON.stringify(envelope));
 
-  // Lokální 2GB uživatelský kontextový trezor v prohlížeči (StorageManager / OPFS + metadata)
+  // Local user vault in the browser (StorageManager estimate + localStorage metadata, capped at 2 GiB)
   let localVaultInfo = { quotaBytes: 2 * 1024 * 1024 * 1024, entriesStored: 0 };
   try {
     const est = await navigator.storage?.estimate?.();
@@ -348,8 +685,8 @@ document.getElementById("hybrid-form").addEventListener("submit", async (e) => {
       quotaBytes: Math.min(est?.quota || 2 * 1024 * 1024 * 1024, 2 * 1024 * 1024 * 1024),
       entriesStored: existing.length
     };
-  } catch {
-    // ignore storage limits
+  } catch (err) {
+    console.warn(`[UTL] Local vault not updated: ${err?.name || "error"}`);
   }
 
   let cloudflareAttestation = { status: "skipped-offline" };
@@ -380,7 +717,8 @@ document.getElementById("hybrid-form").addEventListener("submit", async (e) => {
       if (cfCheck.ok) {
         cloudflareAttestation = await cfCheck.json();
       }
-    } catch {
+    } catch (err) {
+      console.warn(`[UTL] Cloudflare attestation failed: ${err?.message || err}`);
       cloudflareAttestation = { status: "offline-fallback" };
     }
   }
@@ -394,4 +732,22 @@ document.getElementById("hybrid-form").addEventListener("submit", async (e) => {
   );
 });
 
-void initFirebaseHybridLogic();
+async function bootstrap() {
+  initGamepadAndTvNavigation();
+
+  const wasmBadge = document.getElementById("wasm-status");
+  const wasmResult = await initWasmCore();
+  if (wasmBadge) {
+    if (wasmResult.ready) {
+      wasmBadge.textContent = `WASM Core: Active (ABI v${wasmResult.abiVersion})`;
+      wasmBadge.className = "badge ok";
+    } else {
+      wasmBadge.textContent = "WASM Core: JS Fallback";
+      wasmBadge.className = "badge warn";
+    }
+  }
+
+  await initFirebaseHybridLogic();
+}
+
+void bootstrap();

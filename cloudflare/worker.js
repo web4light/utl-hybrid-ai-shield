@@ -1,4 +1,4 @@
-// Web4 Coordinator — UTL Hybrid AI Shield + Latinský pivot cache + Registr uzlů (Cloudflare Worker)
+// Web4 Coordinator — UTL Hybrid AI Shield + Latin pivot cache + node registry (Cloudflare Worker)
 
 export default {
   async fetch(request, env) {
@@ -27,7 +27,7 @@ export default {
       });
     }
 
-    // 0. Veřejný vrátný (Custos Janitor) pro cizí AI agenty a boty — odpovídá o Web4, ale nepustí dovnitř
+    // 0. Public gatekeeper (Custos Janitor) for foreign AI agents and bots: answers about Web4 but lets nobody in
     if (url.pathname === "/v1/concierge") {
       let question = url.searchParams.get("q") || "";
       if (request.method === "POST") {
@@ -79,7 +79,7 @@ export default {
       });
     }
 
-    // 1. Latinský pivot překladový cache lookup / zápis
+    // 1. Latin pivot translation cache lookup / write
     if (url.pathname === "/v1/cache" && env.TRANSLATION_CACHE) {
       if (request.method === "GET") {
         const key = url.searchParams.get("key") || "";
@@ -95,7 +95,7 @@ export default {
       }
     }
 
-    // 2. Registr mesh uzlů (2-5% volné kapacity bez cookies)
+    // 2. Mesh node registry (2-5% idle capacity, no cookies)
     if (url.pathname === "/v1/nodes" && env.NODE_REGISTRY) {
       if (request.method === "POST") {
         const body = await request.json();
@@ -109,7 +109,7 @@ export default {
       }
     }
 
-    // 3. Kryptografická atestace pro cloudové požadavky
+    // 3. Cryptographic attestation for cloud requests
     const proof = request.headers.get("X-UTL-Proof");
     if (request.method === "POST" && (!proof || proof.length < 16)) {
       return Response.json(

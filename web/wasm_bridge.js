@@ -1,4 +1,4 @@
-// WebAssembly bridge pro jádro utl_hybrid_shield_core.wasm (Rust / Ada/SPARK parity)
+// WebAssembly bridge for the core utl_hybrid_shield_core.wasm (Rust port of the Ada/SPARK routing table)
 
 const ROUTE_NAMES = [
   "Route_Blocked",

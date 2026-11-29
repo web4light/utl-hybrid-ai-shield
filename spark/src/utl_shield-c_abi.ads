@@ -1,5 +1,5 @@
 -- ============================================================
---  Utl_Shield.C_ABI — C-ABI / Rust FFI exporty
+--  Utl_Shield.C_ABI - Exportationes C-ABI / Rust FFI
 -- ============================================================
 pragma SPARK_Mode (On);
 

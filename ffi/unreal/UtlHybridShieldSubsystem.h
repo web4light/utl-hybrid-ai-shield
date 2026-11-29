@@ -4,8 +4,8 @@
 #include <string>
 
 /**
- * Lehký C++ wrapper pro Unreal Engine (PS5, Xbox Series, PC, Android, iOS).
- * Nevyžaduje Unreal hlavičky na straně buildu C jádra; v UE projektu lze napojit na UGameInstanceSubsystem.
+ * Lightweight C++ wrapper for Unreal Engine (PS5, Xbox Series, PC, Android, iOS).
+ * Needs no Unreal headers on the C core build side; in a UE project it can be attached to a UGameInstanceSubsystem.
  */
 enum class EUtlInferenceRoute : int32_t
 {

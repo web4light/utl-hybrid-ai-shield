@@ -1,5 +1,5 @@
 -- ============================================================
---  Utl_Shield — Kořenový balíček pro hybridní AI směrování
+--  Utl_Shield - Fasciculus radix pro directionem AI hybridam
 -- ============================================================
 pragma SPARK_Mode (On);
 

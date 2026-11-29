@@ -1,4 +1,4 @@
-// UTL Hybrid AI Shield — iOS modul (Apple Foundation Models + CryptoKit P256 + Firebase AI Logic + Firebase SQL Connect)
+// UTL Hybrid AI Shield — iOS module (Apple Foundation Models + CryptoKit P256 + Firebase AI Logic + Firebase SQL Connect)
 import Foundation
 import CryptoKit
 #if canImport(FoundationModels)
@@ -20,7 +20,7 @@ public final class UtlHybridFormAgent {
 
     public init() {}
 
-    /// Inicializuje Firebase a případně připojí lokální SQL Connect emulátor (port 9399)
+    /// Initializes Firebase and optionally connects the local SQL Connect emulator (port 9399)
     public static func configureFirebase(useLocalEmulator: Bool = false) {
         #if canImport(FirebaseCore)
         if FirebaseApp.app() == nil {
@@ -34,7 +34,7 @@ public final class UtlHybridFormAgent {
         #endif
     }
 
-    /// Kryptograficky ověří uživatele na zařízení pomocí Secure Enclave / P256 klíče
+    /// Cryptographically verifies the user on the device using a Secure Enclave / P256 key
     public func verifyIdentity() -> String {
         let key = P256.Signing.PrivateKey()
         self.signingKey = key
@@ -42,7 +42,7 @@ public final class UtlHybridFormAgent {
         return pubDigest.map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Synchronizuje otisk P-256 veřejného klíče do PostgreSQL přes Firebase SQL Connect
+    /// Syncs the P-256 public key fingerprint to PostgreSQL via Firebase SQL Connect
     public func syncVerifiedProfileToSqlConnect(email: String?, displayName: String?) async throws {
         let pubKeySha256 = verifyIdentity()
         #if canImport(FirebaseDataConnect) && canImport(UtlShieldDataConnect)
@@ -54,10 +54,10 @@ public final class UtlHybridFormAgent {
         #endif
     }
 
-    /// Přeloží citlivé PII pole výhradně on-device na čipu Apple A19 Pro
+    /// Translates a sensitive PII field strictly on-device on the Apple A19 Pro chip
     public func translateSensitiveOnDevice(text: String, targetLang: String) async throws -> String {
         guard signingKey != nil else {
-            return "[BLOKOVÁNO: Vyžaduje kryptografické ověření totožnosti]"
+            return "[BLOCKED: Requires cryptographic identity verification]"
         }
         #if canImport(FoundationModels)
         let session = LanguageModelSession(

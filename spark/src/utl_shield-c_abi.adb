@@ -1,5 +1,5 @@
 -- ============================================================
---  Utl_Shield.C_ABI — Implementace C-ABI exportů pro Rust
+--  Utl_Shield.C_ABI - Corpus exportationum C-ABI pro Rust
 -- ============================================================
 pragma SPARK_Mode (On);
 

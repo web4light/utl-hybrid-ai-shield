@@ -1,7 +1,7 @@
-//! Kryptografické a směrovací jádro UTL Hybrid AI Shield.
-//! Poskytuje 1:1 přepis formálně ověřeného Ada/SPARK modulu `Utl_Shield.Hybrid_Guard`,
-//! lehký SHA-256 výpočet pro kryptografický otisk formuláře, univerzální C-ABI / WASM FFI
-//! a volitelný C-ABI most `gnat_ffi` pro přímé linkování proti Ada/SPARK knihovně.
+//! Cryptographic and routing core of UTL Hybrid AI Shield.
+//! Provides a hand-written Rust port of the routing table of the Ada/SPARK module `Utl_Shield.Hybrid_Guard` (the port itself is not formally proven),
+//! a lightweight SHA-256 computation for the cryptographic form digest, a universal C-ABI / WASM FFI
+//! and an optional C-ABI bridge `gnat_ffi` for linking directly against the Ada/SPARK library.
 
 pub const MAX_FIELD_LENGTH: usize = 65_536;
 pub const MAX_ON_DEVICE_CHARS: usize = 4_000;
@@ -85,7 +85,7 @@ impl GuardState {
     }
 }
 
-/// Čistá `std` implementace SHA-256 pro kryptografický otisk přeloženého dotazníku.
+/// Pure `std` implementation of SHA-256 for the cryptographic digest of the translated questionnaire.
 pub fn sha256_hex(data: &[u8]) -> String {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -148,7 +148,7 @@ pub fn sha256_hex(data: &[u8]) -> String {
     out
 }
 
-/// Univerzální C-ABI a WebAssembly FFI exporty pro Unity (PS5/Xbox), Unreal Engine, C/C++ a prohlížeč.
+/// Universal C-ABI and WebAssembly FFI exports for Unity (PS5/Xbox), Unreal Engine, C/C++ and the browser.
 #[cfg(not(feature = "gnat_ffi"))]
 pub mod ffi {
     use core::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicU8, Ordering};
@@ -217,7 +217,7 @@ pub mod ffi {
         }
         let res = if ok { 1 } else { 0 };
         if !verified_out.is_null() {
-            // SAFETY: Volající předal platný ukazatel `verified_out`.
+            // SAFETY: The caller passed a valid pointer `verified_out`.
             unsafe {
                 *verified_out = res;
             }
@@ -240,7 +240,7 @@ pub mod ffi {
             VERIFIED_FIELDS.fetch_add(1, Ordering::Relaxed);
         }
         if !route_out.is_null() {
-            // SAFETY: Volající předal platný ukazatel `route_out`.
+            // SAFETY: The caller passed a valid pointer `route_out`.
             unsafe {
                 *route_out = code;
             }
@@ -277,7 +277,7 @@ pub mod ffi {
         if ptr.is_null() || len == 0 {
             return;
         }
-        // SAFETY: Ukazatel a délka pochází z `utl_alloc(len)` a uvolňují se nejvýše jednou.
+        // SAFETY: The pointer and length come from `utl_alloc(len)` and are freed at most once.
         unsafe {
             let slice_ptr = core::ptr::slice_from_raw_parts_mut(ptr, len);
             let _ = Box::from_raw(slice_ptr);
@@ -300,7 +300,7 @@ pub mod ffi {
         let input: &[u8] = if input_len == 0 {
             &[]
         } else {
-            // SAFETY: `input_ptr` je nenulový a volající garantuje čitelný rozsah `input_len` bajtů.
+            // SAFETY: `input_ptr` is non-null and the caller guarantees a readable range of `input_len` bytes.
             unsafe { core::slice::from_raw_parts(input_ptr, input_len) }
         };
         let digest = super::sha256_hex(input);
@@ -308,7 +308,7 @@ pub mod ffi {
         if bytes.len() != 64 {
             return -1;
         }
-        // SAFETY: `out_ptr` je nenulový a `out_cap >= 64`.
+        // SAFETY: `out_ptr` is non-null and `out_cap >= 64`.
         unsafe {
             let out_slice = core::slice::from_raw_parts_mut(out_ptr, 64);
             out_slice.copy_from_slice(bytes);

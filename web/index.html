@@ -1,17 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>UTL Hybrid AI Shield — #BuildHybridAI 2026</title>
+  <!-- Firebase JS SDK version: the ONLY place to change it. On-device inference needs >= 12.5.0; model.initializeDeviceModel() (used by the app) exists from 13.0.0. -->
   <script type="importmap">
     {
       "imports": {
-        "firebase/app": "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js",
-        "firebase/auth": "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js",
-        "firebase/firestore": "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js",
-        "firebase/ai": "https://www.gstatic.com/firebasejs/12.11.0/firebase-ai.js",
-        "firebase/data-connect": "https://www.gstatic.com/firebasejs/12.11.0/firebase-data-connect.js"
+        "firebase/app": "https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js",
+        "firebase/ai": "https://www.gstatic.com/firebasejs/13.0.0/firebase-ai.js",
+        "firebase/app-check": "https://www.gstatic.com/firebasejs/13.0.0/firebase-app-check.js",
+        "firebase/data-connect": "https://www.gstatic.com/firebasejs/13.0.0/firebase-data-connect.js"
       }
     }
   </script>
@@ -29,15 +32,21 @@
       --muted: #94a3b8;
       --target-size: 24px;
     }
+
     @media (pointer: coarse) {
       :root {
         --target-size: 44px;
       }
     }
-    * { box-sizing: border-box; }
+
+    * {
+      box-sizing: border-box;
+    }
+
     html {
       scroll-padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
     }
+
     body {
       margin: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
@@ -47,11 +56,13 @@
       overflow-wrap: break-word;
       padding: max(1.25rem, env(safe-area-inset-top, 0px)) max(1.25rem, env(safe-area-inset-right, 0px)) max(5.5rem, calc(4.75rem + env(safe-area-inset-bottom, 0px))) max(1.25rem, env(safe-area-inset-left, 0px));
     }
+
     body.tv-mode {
       --target-size: 56px;
       font-size: 1.25rem;
       padding: max(2rem, env(safe-area-inset-top, 0px)) max(2.5rem, env(safe-area-inset-right, 0px)) max(6.5rem, calc(5.5rem + env(safe-area-inset-bottom, 0px))) max(2.5rem, env(safe-area-inset-left, 0px));
     }
+
     .skip-link {
       position: absolute;
       left: -9999px;
@@ -64,9 +75,11 @@
       z-index: 100;
       text-decoration: none;
     }
+
     .skip-link:focus {
       left: 1rem;
     }
+
     .container {
       max-width: 1120px;
       margin: 0 auto;
@@ -74,30 +87,40 @@
       gap: 1.25rem;
       container: studio / inline-size;
     }
+
     body.tv-mode .container {
       max-width: 1480px;
       gap: 1.75rem;
     }
+
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 1.25rem;
     }
+
     body.tv-mode .card {
       padding: 1.65rem;
       border-radius: 16px;
     }
-    h1, h2, h3 {
+
+    h1,
+    h2,
+    h3 {
       margin-top: 0;
       text-wrap: balance;
     }
-    p, li {
+
+    p,
+    li {
       text-wrap: pretty;
     }
+
     :where(a, code, pre) {
       overflow-wrap: anywhere;
     }
+
     .badge {
       display: inline-block;
       padding: 0.25rem 0.65rem;
@@ -108,23 +131,54 @@
       margin-right: 0.4rem;
       margin-bottom: 0.3rem;
     }
-    .badge.ok { color: var(--ok); border-color: var(--ok); }
-    .badge.warn { color: var(--warn); border-color: var(--warn); }
-    .badge.danger { color: var(--danger); border-color: var(--danger); }
-    .badge.accent { color: var(--accent); border-color: var(--accent); }
+
+    .badge.ok {
+      color: var(--ok);
+      border-color: var(--ok);
+    }
+
+    .badge.warn {
+      color: var(--warn);
+      border-color: var(--warn);
+    }
+
+    .badge.danger {
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    .badge.accent {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
     .grid {
       display: grid;
       gap: 1rem;
       grid-template-columns: minmax(0, 1fr);
     }
+
     @container studio (inline-size > 46rem) {
       .grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
-    label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
-    .translated-q { font-size: 0.88rem; color: var(--accent); margin-bottom: 0.4rem; }
-    input, textarea, select {
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+    }
+
+    .translated-q {
+      font-size: 0.88rem;
+      color: var(--accent);
+      margin-bottom: 0.4rem;
+    }
+
+    input,
+    textarea,
+    select {
       width: 100%;
       background: #0b1121;
       color: var(--text);
@@ -133,6 +187,7 @@
       padding: 0.65rem 0.8rem;
       font: inherit;
     }
+
     button {
       background: var(--accent);
       color: #06101f;
@@ -143,20 +198,24 @@
       font-weight: 700;
       cursor: pointer;
     }
+
     button.secondary {
       background: transparent;
       color: var(--text);
       border: 1px solid var(--border);
     }
+
     button[aria-pressed="true"] {
       background: var(--accent);
       color: #06101f;
       border-color: var(--accent);
     }
+
     :where(button, select, textarea, input:not([type="checkbox"], [type="radio"]), [role="button"], a[href], label:has(input[type="checkbox"], input[type="radio"])) {
       min-block-size: var(--target-size);
       min-inline-size: var(--target-size);
     }
+
     :where(label:has(input[type="checkbox"], input[type="radio"])) {
       display: inline-flex;
       align-items: center;
@@ -164,28 +223,34 @@
       margin: 0;
       font-weight: 500;
     }
+
     :where(button, input, select, textarea, a[href], [tabindex]):focus-visible {
       outline: 3px solid var(--accent);
       outline-offset: 3px;
     }
+
     body.tv-mode :where(button, input, select, textarea, a[href], [tabindex]):focus-visible {
       outline: 4px solid #facc15;
       outline-offset: 4px;
     }
+
     .row {
       display: flex;
       flex-wrap: wrap;
       gap: 0.75rem;
       align-items: center;
     }
-    .row > :not(button, input, select, textarea, a, [role="button"], label) {
+
+    .row> :not(button, input, select, textarea, a, [role="button"], label) {
       min-inline-size: 0;
     }
+
     .subsection {
       margin-top: 1rem;
       padding-top: 1rem;
       border-top: 1px solid var(--border);
     }
+
     pre {
       background: #070b16;
       border: 1px solid var(--border);
@@ -194,6 +259,7 @@
       overflow-x: auto;
       font-size: 0.82rem;
     }
+
     #console-bar {
       position: fixed;
       left: 0;
@@ -212,12 +278,14 @@
       color: var(--muted);
       z-index: 50;
     }
+
     body.tv-mode #console-bar {
       font-size: 1rem;
       padding-block: 0.8rem;
     }
   </style>
 </head>
+
 <body>
   <a href="#main-content" class="skip-link">Skip to main controls</a>
 
@@ -227,11 +295,17 @@
         <div style="flex: 1 1 320px;">
           <h1>UTL Hybrid AI Shield</h1>
           <p style="color: var(--muted); margin: 0 0 0.75rem 0;">
-            Multiplatform Multilingual Form Translator &amp; Cryptographic PII Guard (PC, PS5, Xbox, Android, iPhone, Web) powered by <strong>Firebase AI Logic</strong>, <strong>Firebase SQL Connect</strong>, <strong>Ada/SPARK Level 4</strong>, and <strong>Rust/WASM</strong>.
+            Multiplatform Multilingual Form Translator &amp; Cryptographic PII Guard (PC, PS5, Xbox, Android, iPhone,
+            Web) powered by <strong>Firebase AI Logic</strong> (hybrid on-device / cloud inference), <strong>Firebase
+              SQL Connect</strong>, and <strong>Rust/WASM</strong>. The routing rules are modeled in Ada/SPARK; this web
+            page uses a JavaScript port of the router, not translated SPARK code.
           </p>
           <div>
             <span class="badge accent">Firebase AI Logic (PREFER_ON_DEVICE)</span>
-            <span class="badge ok">Ada/SPARK Platinum (16/16)</span>
+            <span class="badge ok"
+              title="GNATprove 14.1.1, --level=4: 16 verification conditions, 0 unproved. Applies to the Ada module, not to the JavaScript port used on this page.">Ada/SPARK
+              model: 16 VCs, 0 unproved (GNATprove 14.1.1)</span>
+            <span id="device-model-status" class="badge warn">On-device model: not prepared</span>
             <span class="badge accent">WebCrypto ECDSA P-256</span>
             <span id="dc-status" class="badge warn">SQL Connect: Connecting…</span>
             <span id="wasm-status" class="badge warn">WASM Core: Loading…</span>
@@ -256,8 +330,10 @@
           <div>
             <label for="fb-email">Email / Password Auth</label>
             <div class="row">
-              <input id="fb-email" type="email" autocomplete="email" placeholder="you@example.com" aria-label="Email address" style="flex:1; min-width:140px;" />
-              <input id="fb-password" type="password" autocomplete="current-password" placeholder="Password (min 6 chars)" aria-label="Password" style="flex:1; min-width:140px;" />
+              <input id="fb-email" type="email" autocomplete="email" placeholder="you@example.com"
+                aria-label="Email address" style="flex:1; min-width:140px;" />
+              <input id="fb-password" type="password" autocomplete="current-password"
+                placeholder="Password (min 6 chars)" aria-label="Password" style="flex:1; min-width:140px;" />
             </div>
             <div class="row" style="margin-top:0.5rem;">
               <button id="btn-email-signin" class="secondary" type="button">Sign In</button>
@@ -267,11 +343,13 @@
           <div>
             <label for="fb-phone">Phone Auth (SMS)</label>
             <div class="row">
-              <input id="fb-phone" type="tel" autocomplete="tel" placeholder="+420123456789" style="flex:1; min-width:140px;" />
+              <input id="fb-phone" type="tel" autocomplete="tel" placeholder="+420123456789"
+                style="flex:1; min-width:140px;" />
               <button id="btn-phone-send" class="secondary" type="button">Send SMS</button>
             </div>
             <div class="row" style="margin-top:0.5rem;">
-              <input id="fb-sms-code" type="text" autocomplete="one-time-code" placeholder="6-digit SMS code" aria-label="6-digit SMS verification code" style="flex:1; min-width:140px;" />
+              <input id="fb-sms-code" type="text" autocomplete="one-time-code" placeholder="6-digit SMS code"
+                aria-label="6-digit SMS verification code" style="flex:1; min-width:140px;" />
               <button id="btn-phone-verify" class="secondary" type="button">Verify Code</button>
             </div>
             <div id="recaptcha-container" style="margin-top:0.4rem;"></div>
@@ -292,7 +370,8 @@
             <button id="btn-dc-load-templates" class="secondary" type="button">Load My SQL Templates</button>
           </div>
           <div id="dc-packs-list" class="row" style="margin-top: 0.65rem;"></div>
-          <small id="dc-sync-info" aria-live="polite" style="color: var(--muted); display:block; margin-top:0.4rem;"></small>
+          <small id="dc-sync-info" aria-live="polite"
+            style="color: var(--muted); display:block; margin-top:0.4rem;"></small>
         </div>
       </section>
 
@@ -318,8 +397,12 @@
             </select>
           </label>
           <span id="auth-status" class="badge danger">Identity Unverified (PII fields blocked)</span>
+          <button id="btn-init-device-model" class="secondary" type="button">Prepare on-device model (Chrome
+            139+)</button>
         </div>
         <p id="ai-backend-info" style="color: var(--muted); font-size: 0.86rem; margin-bottom: 0;"></p>
+        <p id="ai-error" role="alert" hidden style="color: var(--danger); font-size: 0.86rem; margin: 0.5rem 0 0 0;">
+        </p>
       </section>
 
       <section class="grid">
@@ -328,22 +411,28 @@
 
           <div style="margin-bottom: 1rem;">
             <label for="f-name">Full Legal Name &amp; National ID / Passport (Sensitive PII)</label>
-            <div id="hint-f-name" class="translated-q">Policy: Requires 256-bit cryptographic verification + strictly On-Device inference</div>
-            <input id="f-name" autocomplete="name" data-sensitivity="sensitive_pii" aria-describedby="hint-f-name route-f-name" placeholder="e.g. Jakub Panocha, ID 123456789" />
+            <div id="hint-f-name" class="translated-q">Policy: Requires local identity verification, then on-device only
+              (no Firebase AI Logic call)</div>
+            <input id="f-name" autocomplete="name" data-sensitivity="sensitive_pii"
+              aria-describedby="hint-f-name route-f-name" placeholder="e.g. Jakub Panocha, ID 123456789" />
             <small id="route-f-name" style="color: var(--muted);"></small>
           </div>
 
           <div style="margin-bottom: 1rem;">
             <label for="f-role">Primary Developer Role &amp; Hardware Setup (Contextual)</label>
-            <div id="hint-f-role" class="translated-q">Policy: Hybrid Prefer Local (&le; 4,000 chars via Gemini Nano / Apple Foundation Models)</div>
-            <input id="f-role" data-sensitivity="contextual" aria-describedby="hint-f-role route-f-role" placeholder="e.g. Building formally verified agents in Ada/SPARK &amp; Rust on PS5/Xbox/PC/Mobile." />
+            <div id="hint-f-role" class="translated-q">Policy: Hybrid Prefer Local (&le; 4,000 chars: Chrome on-device
+              model if available, otherwise cloud)</div>
+            <input id="f-role" data-sensitivity="contextual" aria-describedby="hint-f-role route-f-role"
+              placeholder="e.g. Building formally verified agents in Ada/SPARK &amp; Rust on PS5/Xbox/PC/Mobile." />
             <small id="route-f-role" style="color: var(--muted);"></small>
           </div>
 
           <div style="margin-bottom: 1rem;">
             <label for="f-essay">Detailed Architecture Proposal (&gt; 4,000 chars routes to Cloud Fallback)</label>
-            <div id="hint-f-essay" class="translated-q">Policy: Long technical text automatically upgrades to Cloud Gemini Flash</div>
-            <textarea id="f-essay" rows="4" data-sensitivity="public" aria-describedby="hint-f-essay route-f-essay" placeholder="Write your project proposal in your native language..."></textarea>
+            <div id="hint-f-essay" class="translated-q">Policy: Long technical text automatically upgrades to Cloud
+              Gemini Flash</div>
+            <textarea id="f-essay" rows="4" data-sensitivity="public" aria-describedby="hint-f-essay route-f-essay"
+              placeholder="Write your project proposal in your native language..."></textarea>
             <small id="route-f-essay" style="color: var(--muted);"></small>
           </div>
 
@@ -355,7 +444,8 @@
 
         <section class="card">
           <h2>3. Translated &amp; Cryptographically Signed Output</h2>
-          <pre id="output-log">Not submitted yet. Verify identity and click "Translate to Target Language &amp; Sign".</pre>
+          <pre
+            id="output-log">Not submitted yet. Verify identity and click "Translate to Target Language &amp; Sign".</pre>
         </section>
       </section>
     </main>
@@ -372,4 +462,5 @@
 
   <script type="module" src="./hybrid_form_engine.js"></script>
 </body>
+
 </html>
