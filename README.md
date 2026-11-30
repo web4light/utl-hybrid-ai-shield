@@ -98,6 +98,13 @@ Try it (jury):
 6. Press "Disable Living Veil" to get the original form back.
 
 Unit tests: `node --test web/` (router gate, PII rules, vault, PJAY pivot acceptance, sentinel).
+## Known limitation of the hosted demo (cloud fallback)
+
+The hosted demo is built on-device first. In Chrome with the built-in model (Gemini Nano), the Chrome Translator API and the PJAY lexer, questions and answers are translated on the device and every field shows `ON_DEVICE`, `CHROME_TRANSLATOR` or `PJAY_PIVOT`.
+
+The cloud fallback (`gemini-4-hydrogen`) is currently restricted in the hosted Firebase project: its Firebase AI Logic settings enforce Template-Only Mode, so only server prompt templates are allowed, and the app sends its prompts directly. When the device has no local model, or for the long-text route (`Route_Cloud_Fallback`, more than 4,000 characters), the request is therefore refused with HTTP 403. The app shows this error in the UI and does not hide it. Personal-data fields are not affected, because they never go to the cloud. Moving the cloud path to server prompt templates is on the roadmap.
+
+App Check is enforced with replay protection for Firebase AI Logic; the app requests limited-use App Check tokens (`useLimitedUseAppCheckTokens: true`).
 ## Test steps for the jury
 
 Requirements: Chrome on desktop, version 139 or newer, enough disk space for the on-device model.
