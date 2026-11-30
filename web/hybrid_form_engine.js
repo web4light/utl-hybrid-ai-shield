@@ -423,7 +423,7 @@ async function initFirebaseHybridLogic() {
         }
       });
 
-      const ai = getAI(app, { backend: new GoogleAIBackend() });
+      const ai = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true });
       firebaseAIModel = getGenerativeModel(ai, {
         mode: InferenceMode.PREFER_ON_DEVICE,
         inCloudParams: { model: CLOUD_MODEL },
